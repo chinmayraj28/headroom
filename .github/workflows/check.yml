@@ -2,32 +2,34 @@ name: UI check
 on: { push: { branches: [ui-check] } }
 permissions: { contents: write }
 jobs:
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 25
+  winarm:
+    runs-on: windows-11-arm
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-      - run: rustup update stable --no-self-update && rustup default stable
-      - uses: Swatinem/rust-cache@v2
-      - run: mkdir -p out; bash check/mac.sh > out/log.txt 2>&1 || true
-      - if: always()
-        run: |
-          cd out && git init -q -b o && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" o:ui-check-macos-latest
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 25
+      - run: |
+          rustup update stable --no-self-update
+          rustup default stable
+      - run: cargo test --locked
+      - run: scripts/package-windows.ps1 -Arch arm64
+      - shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh --version && ls -la dist/*.zip dist/*-setup.exe && dist/windows-arm64/Headroom.exe --version && dist/windows-arm64/Headroom.exe --probe | head -12
+  linarm:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-      - run: rustup update stable --no-self-update; rustup default stable
-      - uses: Swatinem/rust-cache@v2
-      - shell: pwsh
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
+      - run: |
+          rustup update stable --no-self-update
+          rustup default stable
+      - run: cargo test --locked
+      - run: scripts/package-linux.sh
+      - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir out -Force | Out-Null
-          & { ./scripts/package-windows.ps1; Get-ChildItem dist; ./check/win.ps1 } *> out/log.txt
-        continue-on-error: true
-      - if: always()
-        shell: bash
-        run: |
-          cd out && git init -q -b o && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" o:ui-check-windows-latest
+          gh --version; ls -la dist/*.tar.gz dist/*.deb dist/*.AppImage
+          sudo apt-get install -y ./dist/*.deb && headroom --version && headroom --probe | head -12
+          dist/*.AppImage --appimage-extract-and-run --version
