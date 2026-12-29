@@ -1,0 +1,263 @@
+{
+  "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/501977856",
+  "html_url": "https://github.com/chinmayraj28/headroom/releases/tag/v0.3.0",
+  "id": 501977856,
+  "author": {
+    "login": "chinmayraj28",
+    "id": 70143561,
+    "type": "User",
+    "site_admin": false
+  },
+  "tag_name": "v0.3.0",
+  "target_commitish": "main",
+  "name": "Headroom 0.3.0",
+  "draft": false,
+  "immutable": false,
+  "prerelease": false,
+  "created_at": "2026-12-29T06:44:08Z",
+  "published_at": "2026-12-29T06:45:24Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371932",
+      "id": 963371932,
+      "name": "Headroom-0.3.0.dmg",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246656,
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0.dmg"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371933",
+      "id": 963371933,
+      "name": "Headroom-0.3.0.zip",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 1831986,
+      "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371934",
+      "id": 963371934,
+      "name": "Headroom-0.3.0-windows-x64.zip",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246658,
+      "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0-windows-x64.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371935",
+      "id": 963371935,
+      "name": "Headroom-0.3.0-windows-x64-setup.exe",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246659,
+      "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0-windows-x64-setup.exe"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371936",
+      "id": 963371936,
+      "name": "Headroom-0.3.0-windows-arm64.zip",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246660,
+      "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0-windows-arm64.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371937",
+      "id": 963371937,
+      "name": "Headroom-0.3.0-windows-arm64-setup.exe",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246661,
+      "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0-windows-arm64-setup.exe"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371938",
+      "id": 963371938,
+      "name": "Headroom-0.3.0-linux-x86_64.AppImage",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246662,
+      "digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0-linux-x86_64.AppImage"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371939",
+      "id": 963371939,
+      "name": "headroom-0.3.0-linux-x86_64.tar.gz",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246663,
+      "digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/headroom-0.3.0-linux-x86_64.tar.gz"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371940",
+      "id": 963371940,
+      "name": "Headroom-0.3.0-linux-aarch64.AppImage",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246664,
+      "digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/Headroom-0.3.0-linux-aarch64.AppImage"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371941",
+      "id": 963371941,
+      "name": "headroom-0.3.0-linux-aarch64.tar.gz",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246665,
+      "digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/headroom-0.3.0-linux-aarch64.tar.gz"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371942",
+      "id": 963371942,
+      "name": "headroom_0.3.0_amd64.deb",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246666,
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/headroom_0.3.0_amd64.deb"
+    },
+    {
+      "url": "https://api.github.com/repos/chinmayraj28/headroom/releases/assets/963371943",
+      "id": 963371943,
+      "name": "headroom_0.3.0_arm64.deb",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2246667,
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "download_count": 0,
+      "created_at": "2026-12-29T06:48:40Z",
+      "updated_at": "2026-12-29T06:48:41Z",
+      "browser_download_url": "https://github.com/chinmayraj28/headroom/releases/download/v0.3.0/headroom_0.3.0_arm64.deb"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/chinmayraj28/headroom/tarball/v0.3.0",
+  "body": "See how much room your computer has left.\n\n## Install\n\n1. Download the \u201c.dmg\u201d below, and drag Headroom to **Applications**.\n"
+}
