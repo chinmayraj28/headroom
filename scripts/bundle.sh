@@ -5,7 +5,7 @@
 #
 #   --universal  Apple silicon and Intel in one binary. Needs both targets:
 #                rustup target add aarch64-apple-darwin x86_64-apple-darwin
-#   --dmg        Also make a disk image.
+#   --dmg        Also make a disk image. Needs Python 3 and a connection, for dmgbuild.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -81,10 +81,12 @@ echo "$zip"
 
 if $dmg; then
     image="dist/Headroom-$version.dmg"
-    staging=$(mktemp -d)
-    trap 'rm -rf "$staging"' EXIT
-    cp -R "$app" "$staging/"
-    ln -s /Applications "$staging/Applications"
-    hdiutil create -quiet -ov -volname Headroom -srcfolder "$staging" -format UDZO "$image"
+    # dmgbuild lays the window out without having to drive Finder.
+    tools=$(mktemp -d)
+    trap 'rm -rf "$tools"' EXIT
+    python3 -m venv "$tools"
+    "$tools/bin/pip" install --quiet dmgbuild==2.0.0
+    rm -f "$image"
+    "$tools/bin/dmgbuild" -s scripts/dmg.py -D app="$app" Headroom "$image" >/dev/null
     echo "$image"
 fi
