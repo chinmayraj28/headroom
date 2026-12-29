@@ -142,6 +142,9 @@ pub struct AppGroup {
     pub name: Arc<str>,
     pub bundle: Option<Arc<str>>,
     pub pids: Vec<i32>,
+    /// The ones that may be stopped. An app can have a helper that belongs to the
+    /// system, such as an updater, without that making the app itself off limits.
+    pub stoppable: Vec<i32>,
     pub cpu: f32,
     pub mem: u64,
     /// Milliwatts, counting only processes the OS reports on.
@@ -161,10 +164,11 @@ pub fn group_apps(processes: &[Process]) -> Vec<AppGroup> {
                 name: p.app.clone(),
                 bundle: p.bundle.clone(),
                 pids: Vec::new(),
+                stoppable: Vec::new(),
                 cpu: 0.0,
                 mem: 0,
                 power_mw: 0.0,
-                can_quit: true,
+                can_quit: false,
             });
             out.len() - 1
         });
@@ -173,7 +177,14 @@ pub fn group_apps(processes: &[Process]) -> Vec<AppGroup> {
         g.cpu += p.cpu;
         g.mem += p.mem;
         g.power_mw += p.power_mw.unwrap_or(0.0);
-        g.can_quit &= p.can_quit;
+        if p.can_quit {
+            g.stoppable.push(p.pid);
+            // The process named after the app is the app; the rest are its helpers.
+            g.can_quit |= p.name == p.app;
+        }
+    }
+    for g in &mut out {
+        g.can_quit |= g.stoppable.len() == g.pids.len();
     }
     out.sort_by(|a, b| b.mem.cmp(&a.mem).then_with(|| a.name.cmp(&b.name)));
     out
@@ -257,6 +268,14 @@ mod tests {
             p(3, "Chrome Helper", "Chrome", Some("/A/Chrome.app"), 7, false),
         ]);
         assert_eq!(g.len(), 2);
-        assert_eq!((&*g[0].name, g[0].mem, g[0].pids.len(), g[0].can_quit), ("Chrome", 12, 2, false));
+        assert_eq!((&*g[0].name, g[0].mem, g[0].pids.len()), ("Chrome", 12, 2));
+        // The system's helper doesn't stop Chrome from being quit, and is left alone.
+        assert_eq!((g[0].can_quit, &g[0].stoppable[..]), (true, &[2][..]));
+
+        let g = group_apps(&[
+            p(4, "Finder", "Finder", Some("/S/Finder.app"), 5, false),
+            p(5, "Finder Helper", "Finder", Some("/S/Finder.app"), 7, true),
+        ]);
+        assert!(!g[0].can_quit);
     }
 }

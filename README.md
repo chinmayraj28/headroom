@@ -109,6 +109,7 @@ cargo run --example preview -- preview
 
 ## Good to know
 
+- An app's memory includes what macOS has compressed or moved to disk for it, the same as in Activity Monitor. So apps can add up to more than your Mac has.
 - Processes owned by the system report slightly different memory numbers than Activity Monitor does.
 - VoiceOver can't read the window yet, because the interface is custom drawn. Help with this is very welcome.
 

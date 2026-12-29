@@ -300,6 +300,7 @@ pub(super) fn rows(s: &mut State, id: ListId, grouped: bool, filter: &str, hold:
                 name: p.name.clone(),
                 bundle: p.bundle.clone(),
                 pids: vec![p.pid],
+                stoppable: if p.can_quit { vec![p.pid] } else { Vec::new() },
                 cpu: p.cpu,
                 mem: p.mem,
                 power: p.power_mw.unwrap_or(0.0),

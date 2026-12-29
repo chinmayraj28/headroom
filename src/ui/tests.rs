@@ -130,6 +130,7 @@ fn a_menu_blocks_what_is_beneath_it() {
     r.send(Event::Pressed { right: false });
     r.send(Event::Released { right: false });
     assert!(r.ui.s.menu.is_none());
+    assert!(r.ui.s.selected.is_none());
     assert_eq!(r.stops(), []);
 }
 

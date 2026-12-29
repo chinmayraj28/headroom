@@ -170,6 +170,7 @@ pub(crate) struct Row {
     pub name: Arc<str>,
     pub bundle: Option<Arc<str>>,
     pub pids: Vec<i32>,
+    pub stoppable: Vec<i32>,
     pub cpu: f32,
     pub mem: u64,
     pub power: f32,
@@ -183,6 +184,7 @@ impl Row {
             name: g.name.clone(),
             bundle: g.bundle.clone(),
             pids: g.pids.clone(),
+            stoppable: g.stoppable.clone(),
             cpu: g.cpu,
             mem: g.mem,
             power: g.power_mw,
@@ -727,13 +729,16 @@ impl Ui {
                 s.selected = Some(row.key.clone());
                 s.menu = Some(Menu { row, x, y, focus: None });
             }
-            Do::CloseMenu => s.menu = None,
+            Do::CloseMenu => {
+                s.menu = None;
+                s.selected = None;
+            }
             Do::Quit(_) if s.departed.is_some_and(|t| s.now.saturating_duration_since(t) < SETTLE) => {}
             Do::Quit(row) => {
                 s.menu = None;
                 s.stopping.retain(|x| x.key != row.key);
-                s.stopping.push(Stopping { key: row.key.clone(), pids: row.pids.clone(), since: s.now });
-                s.commands.push(Command::Stop { pids: row.pids, name: row.name, how: Stop::Quit });
+                s.stopping.push(Stopping { key: row.key.clone(), pids: row.stoppable.clone(), since: s.now });
+                s.commands.push(Command::Stop { pids: row.stoppable, name: row.name, how: Stop::Quit });
             }
             // Completed by holding, not by clicking.
             Do::Force(_) => {}
@@ -795,8 +800,8 @@ impl Ui {
         let s = &mut self.s;
         s.menu = None;
         s.stopping.retain(|x| x.key != row.key);
-        s.stopping.push(Stopping { key: row.key, pids: row.pids.clone(), since: s.now });
-        s.commands.push(Command::Stop { pids: row.pids, name: row.name, how: Stop::Force });
+        s.stopping.push(Stopping { key: row.key, pids: row.stoppable.clone(), since: s.now });
+        s.commands.push(Command::Stop { pids: row.stoppable, name: row.name, how: Stop::Force });
         self.dirty = true;
     }
 
