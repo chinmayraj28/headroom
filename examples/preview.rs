@@ -7,6 +7,7 @@ use headroom::platform::{Detail, Source};
 use headroom::settings::{Look, Mode, Settings};
 use headroom::storage::{Folder, ScanUpdate};
 use headroom::ui::{Appearance, Event, Key, MINI_SIZE, START_SIZE, Ui};
+use headroom::update::Status;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
@@ -107,6 +108,10 @@ fn main() {
         let mut s = Shot::new(look, Mode::Dark, false, Scene::Healthy, START_SIZE);
         s.click(150.0, 460.0).hover(200.0, 520.0).save(&dir, &format!("{name}-menu"));
         s.key(Key::Escape).key(Key::Settings).save(&dir, &format!("{name}-settings"));
+        let mut s = Shot::new(look, Mode::Dark, false, Scene::Healthy, START_SIZE);
+        s.ui.update_status(Status::Available { version: "0.3.0".into() });
+        s.save(&dir, &format!("{name}-update"));
+        s.key(Key::Settings).save(&dir, &format!("{name}-update-settings"));
     }
 
     if "extra".contains(&filter) {

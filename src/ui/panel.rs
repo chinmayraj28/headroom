@@ -24,7 +24,8 @@ pub(super) fn draw(s: &mut State, c: &mut Canvas, t: &Theme) {
     c.text("Look", l, 116.0, Align::Left, style(13.0, Semi, t.ink));
     let gap = 12.0;
     let cw = (width - 2.0 * gap) / 3.0;
-    let ch = cw * 1.12;
+    // Smaller pictures leave room for every row in a short window.
+    let ch = (cw * 1.12).min((h - 410.0).max(70.0));
     for (i, (look, name, _)) in LOOKS.into_iter().enumerate() {
         let q = rect(l + (cw + gap) * i as f32, 134.0, cw, ch);
         let on = s.settings.look == look;
@@ -61,19 +62,62 @@ pub(super) fn draw(s: &mut State, c: &mut Canvas, t: &Theme) {
     segmented(c, r, y + 25.0, items, on, t.switch());
 
     y += 50.0;
-    row(c, y, "Percentage in the menu bar");
-    let on = s.settings.menu_bar_percent;
-    let q = rect(r - 40.0, y + 13.0, 40.0, 24.0);
-    c.hit(rect(q.x - 6.0, q.y - 6.0, q.w + 12.0, q.h + 12.0), Action::Do(Do::MenuBarPercent(!on)));
-    let green = hex(if t.dark { 0x35B889 } else { 0x149A70 });
-    c.round(q, 12.0, if on { green } else { t.line });
-    c.circle(if on { q.right() - 12.0 } else { q.x + 12.0 }, q.mid(), 9.5, hex(0xFFFFFF));
-    c.fill(rect(l, y + 50.0, width, 1.0), t.line);
-
-    if h > y + 86.0 {
-        let text = concat!("Headroom ", env!("CARGO_PKG_VERSION"));
-        c.text(text, w / 2.0, h - 22.0, Align::Center, style(12.0, Regular, t.ink3));
+    // Only macOS has room for words beside the icon.
+    if cfg!(target_os = "macos") {
+        row(c, y, "Percentage in the menu bar");
+        let on = s.settings.menu_bar_percent;
+        toggle(c, t, r, y + 25.0, on, Do::MenuBarPercent(!on));
+        y += 50.0;
     }
+    updates(s, c, t, l, r, y);
+    y += 54.0;
+    c.fill(rect(l, y, width, 1.0), t.line);
+
+    if h > y + 34.0 {
+        let text = concat!("Headroom ", env!("CARGO_PKG_VERSION"));
+        c.text(text, w / 2.0, h - 20.0, Align::Center, style(12.0, Regular, t.ink3));
+    }
+}
+
+/// Whether to look for new versions, what came of it, and the way to get one.
+fn updates(s: &mut State, c: &mut Canvas, t: &Theme, l: f32, r: f32, y: f32) {
+    c.fill(rect(l, y, r - l, 1.0), t.line);
+    let title = style(13.0, Medium, t.ink);
+    let note = style(12.0, Regular, t.ink2);
+    if let Some(version) = s.newer() {
+        c.text(&format!("Version {version} is ready"), l, y + 19.0, Align::Left, style(13.0, Semi, t.ink));
+        c.text("Restarts Headroom", l, y + 37.0, Align::Left, note);
+        button(c, "Update now", r, y + 27.0, t.button, t.button_ink, Some(Do::InstallUpdate));
+        return;
+    }
+    c.text("Look for new versions", l, y + 19.0, Align::Left, title);
+    let on = s.settings.check_updates;
+    toggle(c, t, r, y + 27.0, on, Do::AutoUpdate(!on));
+    let (text, can_check) = match &s.update {
+        Some(Status::Checking) => ("Checking…".to_string(), false),
+        Some(Status::Installing) => ("Updating…".to_string(), false),
+        Some(Status::Current) => ("You have the latest".to_string(), true),
+        Some(Status::Failed(why)) => (why.clone(), true),
+        _ if on => ("Once a day".to_string(), true),
+        _ => ("Off".to_string(), true),
+    };
+    let room = r - l - 60.0 - if can_check { 78.0 } else { 0.0 };
+    let w = c.text_fit(&text, l, y + 37.0, room, note);
+    let q = rect(l, y + 28.0, w, 18.0);
+    if w >= room - 12.0 && c.hit(q, Action::Block) {
+        s.tip = Some((q, text));
+    }
+    if can_check {
+        link(c, "Check now", l + w + 12.0, y + 37.0, Align::Left, style(12.0, Semi, t.ink), Do::CheckUpdate);
+    }
+}
+
+fn toggle(c: &mut Canvas, t: &Theme, right: f32, mid: f32, on: bool, act: Do) {
+    let q = rect(right - 40.0, mid - 12.0, 40.0, 24.0);
+    c.hit(q.inset(-6.0, -6.0), Action::Do(act));
+    let green = hex(if t.dark { 0x35B889 } else { 0x149A70 });
+    c.round(q, 12.0, if on { green } else { t.ink3.over(t.ground, 0.45) });
+    c.circle(if on { q.right() - 12.0 } else { q.x + 12.0 }, q.mid(), 9.5, hex(0xFFFFFF));
 }
 
 /// A miniature of a look, in its own colours.

@@ -90,7 +90,7 @@ fn figures(s: &State, c: &mut Canvas, t: &Theme, l: f32, r: f32, y: f32) {
     }
 }
 
-fn footer(_: &State, c: &mut Canvas, t: &Theme, l: f32, r: f32, h: f32) {
+fn footer(s: &State, c: &mut Canvas, t: &Theme, l: f32, r: f32, h: f32) {
     let y = h - FOOT;
     c.fill(rect(0.0, y, r + 16.0, FOOT), t.ground);
     c.fill(rect(0.0, y, r + 16.0, 1.0), t.line);
@@ -101,4 +101,7 @@ fn footer(_: &State, c: &mut Canvas, t: &Theme, l: f32, r: f32, h: f32) {
         c.round(q, 8.0, t.ink.alpha(0.1));
     }
     gear(c, q.x + 13.0, mid, t.ink2);
+    if s.newer().is_some() {
+        button(c, "Update", q.x - 6.0, mid, t.button, t.button_ink, Some(Do::Settings(true)));
+    }
 }

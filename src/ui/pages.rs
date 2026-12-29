@@ -258,7 +258,11 @@ fn storage(s: &mut State, h: &History, c: &mut Canvas, t: &Theme, r: Rect) {
     y += 20.0;
     let folders = s.scan.folders.clone();
     if folders.is_empty() {
-        let text = "Adds up your main folders. macOS may ask before Headroom can look inside some of them.";
+        let text = if cfg!(target_os = "macos") {
+            "Adds up your main folders. macOS may ask before Headroom can look inside some of them."
+        } else {
+            "Adds up your main folders. Only runs when you ask."
+        };
         let st = style(12.0, Regular, t.ink2);
         for (i, l) in c.wrap(text, r.w - 20.0, st).iter().enumerate() {
             c.text(l, r.x, y + 6.0 + 17.0 * i as f32, Align::Left, st);

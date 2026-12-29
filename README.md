@@ -30,7 +30,8 @@ A full Mac isn't always a struggling one, so Headroom starts from macOS's own me
 - **Graphs when you want them.** Memory, every CPU core, storage, network, graphics and battery, over the last minute or five.
 - **Plain English.** Click `WindowServer`, `mds_stores` or about 90 others to read what they actually do.
 - **What's taking up space.** Adds up your main folders when you ask, and never in the background.
-- **Private.** No account, no tracking, and it never goes online.
+- **Private.** No account and no tracking. It only goes online to ask GitHub for a newer version, once a day, and you can turn that off.
+- **Updates itself.** When a new version is out, one click installs it and restarts Headroom.
 
 ## Three looks
 

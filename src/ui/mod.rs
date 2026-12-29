@@ -249,6 +249,9 @@ pub(crate) enum Do {
     SetMode(Mode),
     SetInterval(u32),
     MenuBarPercent(bool),
+    AutoUpdate(bool),
+    CheckUpdate,
+    InstallUpdate,
 }
 
 pub(crate) struct Menu {
@@ -391,6 +394,7 @@ impl Ui {
         ui.s.advanced = false;
         ui.s.paused = self.s.paused;
         ui.s.snap = self.s.snap.clone();
+        ui.s.update = self.s.update.clone();
         ui.s.apps = self.s.apps.clone();
         // Icons still on their way to the window are asked for again.
         ui.s.icons =
@@ -816,6 +820,18 @@ impl Ui {
                 s.settings.interval_ms = ms;
                 s.changed();
             }
+            Do::AutoUpdate(on) => {
+                s.settings.check_updates = on;
+                s.changed();
+            }
+            Do::CheckUpdate => {
+                s.update = Some(Status::Checking);
+                s.commands.push(Command::CheckForUpdate);
+            }
+            Do::InstallUpdate => {
+                s.update = Some(Status::Installing);
+                s.commands.push(Command::InstallUpdate);
+            }
             Do::MenuBarPercent(on) => {
                 s.settings.menu_bar_percent = on;
                 s.changed();
@@ -920,6 +936,14 @@ impl State {
             p.push(Page::Battery);
         }
         p
+    }
+
+    /// The newer version on offer, if there is one.
+    pub fn newer(&self) -> Option<&str> {
+        match &self.update {
+            Some(Status::Available { version }) => Some(version),
+            _ => None,
+        }
     }
 
     /// How many readings the graphs show.

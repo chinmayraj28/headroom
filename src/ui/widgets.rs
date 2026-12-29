@@ -9,11 +9,13 @@ use super::theme::{Metric, Rgba, Theme, WHITE, hex};
 use super::*;
 use crate::glossary;
 use crate::model::{GB, Memory};
+use crate::words;
 
-pub(super) const MEMORY_KINDS: [(&str, &str); 5] = [
+/// Kinds of memory, each with an explanation in which "{}" is the system's name.
+const MEMORY_KINDS: [(&str, &str); 5] = [
     ("Apps", "Memory your apps are using right now."),
-    ("System", "Held by macOS itself. It can't be moved or shrunk."),
-    ("Compressed", "Squeezed by macOS to make room. Normal in small amounts."),
+    ("System", "Held by {} itself. It can't be moved or shrunk."),
+    ("Compressed", "Squeezed by {} to make room. Normal in small amounts."),
     ("Reusable", "Recently used files kept handy. Given up as soon as an app needs the room."),
     ("Swap on disk", "Moved to your disk because memory was full. Much slower to use."),
 ];
@@ -66,6 +68,13 @@ pub(super) fn title_controls(s: &State, c: &mut Canvas, k: Switch) {
         c.round(r, 8.0, k.0);
     }
     gear(c, r.x + 13.0, r.y + 13.0, k.3);
+    // Settings is where the person says yes to it.
+    if s.newer().is_some() && r.x > words::TITLE_INSET + 130.0 {
+        button(c, "Update", r.x - 6.0, TITLE_MID, k.1, k.2, Some(Do::Settings(true)));
+    } else if s.newer().is_some() {
+        c.circle(r.right() - 5.0, r.y + 6.0, 4.0, k.2);
+        c.circle(r.right() - 5.0, r.y + 6.0, 3.0, theme::Field::of(crate::model::Health::Critical).ground);
+    }
 }
 
 pub(super) fn gear(c: &mut Canvas, cx: f32, cy: f32, color: Rgba) {
@@ -180,7 +189,7 @@ pub(super) fn kind(
     c.text(&f::mem(memory_amounts(&s.snap.memory)[i]), x + 13.0, y + 17.0, Align::Left, style(13.0, Semi, ink));
     let r = rect(x - 4.0, y - 10.0, w + 21.0, 38.0);
     if c.hit(r, Action::Block) {
-        s.tip = Some((r, about.into()));
+        s.tip = Some((r, about.replace("{}", words::SYSTEM)));
     }
 }
 
@@ -615,8 +624,8 @@ pub(super) fn menu_items(s: &State, row: &Row) -> Vec<Item> {
         }
         out.push(item("Hold to force quit", String::new(), Do::Force(row.clone())));
     }
-    if let Some(b) = &row.bundle {
-        out.push(item("Show in Finder", String::new(), Do::Reveal(PathBuf::from(&**b))));
+    if let (Some(b), Some(label)) = (&row.bundle, words::REVEAL) {
+        out.push(item(label, String::new(), Do::Reveal(PathBuf::from(&**b))));
     }
     if let [pid] = row.pids[..] {
         out.push(item("Copy process ID", pid.to_string(), Do::Copy(pid.to_string())));
@@ -633,7 +642,9 @@ pub(super) fn menu(s: &State, c: &mut Canvas, t: &Theme) {
     const W: f32 = 248.0;
     let note = match glossary::describe(&m.row.name) {
         Some(d) => d.to_string(),
-        None if !m.row.can_quit => "Part of macOS or owned by another user, so it can't be quit from here.".into(),
+        None if !m.row.can_quit => {
+            format!("Part of {} or owned by another user, so it can't be quit from here.", words::SYSTEM)
+        }
         None => String::new(),
     };
     let nst = style(12.0, Regular, t.ink2);

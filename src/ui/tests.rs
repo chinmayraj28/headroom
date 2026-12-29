@@ -208,6 +208,21 @@ fn the_mini_view_leads_to_the_window() {
     assert_eq!(c, [open(Key::Digit(2)), open(Key::Settings), Command::Dismiss]);
 }
 
+#[test]
+fn an_update_waits_for_a_yes() {
+    let mut r = Rig::new(Look::Signal, true);
+    r.ui.update_status(Status::Available { version: "9.0.0".into() });
+    r.draw();
+    assert_eq!(r.ui.take_commands(), []);
+    // The button in the title bar only leads to Settings.
+    r.click(|d| *d == Do::Settings(true));
+    assert_eq!(r.ui.take_commands(), []);
+    r.click(|d| *d == Do::InstallUpdate);
+    assert_eq!(r.ui.take_commands(), [Command::InstallUpdate]);
+    // And it can't be asked for twice.
+    assert!(!r.ui.hits.iter().any(|h| h.action == Action::Do(Do::InstallUpdate)));
+}
+
 /// Random input at awkward sizes, on Macs with missing parts, must never panic.
 #[test]
 fn survives_anything() {
@@ -247,6 +262,7 @@ fn survives_anything() {
                     r.ui.event(Event::Key(k[rnd(7) as usize]), r.now);
                 }
                 3 => r.ui.event(Event::Key(Key::Digit(rnd(10) as u8)), r.now),
+                4 if rnd(2) == 0 => r.ui.update_status(Status::Available { version: "9.0.0".into() }),
                 4 => r.ui.event(Event::Text("a日é\n".into()), r.now),
                 5 => r.ui.event(Event::Scrolled { dy: rnd(400) as f32 - 200.0 }, r.now),
                 6 => r.ui.event(Event::PointerLeft, r.now),

@@ -9,6 +9,7 @@ use super::theme::{Metric, Rgba, Theme, WHITE, hex};
 use super::widgets::*;
 use super::*;
 use crate::model::{GB, Health};
+use crate::words;
 
 /// Squarified treemap: rectangles with areas in proportion to `sizes`.
 /// Works best with the largest first.
@@ -137,7 +138,7 @@ pub(super) fn draw_map(s: &mut State, c: &mut Canvas, t: &Theme, r: Rect) {
                 label(c, q, REST, &f::mem(size as u64), t.ink);
                 if over {
                     c.round_line(q, 6.0, 2.5, t.ink3);
-                    s.tip = Some((q, "macOS itself, background services and smaller apps.".into()));
+                    s.tip = Some((q, format!("{} itself, background services and smaller apps.", words::SYSTEM)));
                 }
             }
         }
@@ -207,7 +208,8 @@ pub(super) fn simple(s: &mut State, _: &History, c: &mut Canvas, t: &Theme) {
 pub(super) fn advanced(s: &mut State, h: &History, c: &mut Canvas, t: &Theme) {
     let (w, height) = c.size();
     let health = Health::of(&s.snap.memory);
-    let x = 82.0 + c.text(health.word(), 82.0, TITLE_MID, Align::Left, style(13.0, Semi, t.health(health)));
+    let x = words::TITLE_INSET
+        + c.text(health.word(), words::TITLE_INSET, TITLE_MID, Align::Left, style(13.0, Semi, t.health(health)));
     if w > 480.0 {
         pace(s, c, x + 18.0, None, TITLE_MID, t.ink2);
     }
