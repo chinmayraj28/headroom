@@ -1,0 +1,114 @@
++ swiftc -o drive check/drive.swift
++ n=0
++ sed -i '' 's/^version = "0.2.0"/version = "0.1.0"/' Cargo.toml
++ sed -i '' '/^name = "headroom"$/{n;s/0.2.0/0.1.0/;}' Cargo.lock
++ scripts/bundle.sh
++ tail -3
+dist/Headroom.app: replacing existing signature
+dist/Headroom.app
+dist/Headroom-0.1.0.zip
++ rm -rf /Applications/Headroom.app
++ cp -R dist/Headroom.app /Applications/
++ defaults read /Applications/Headroom.app/Contents/Info CFBundleShortVersionString
+0.1.0
++ open /Applications/Headroom.app
++ sleep 6
+++ pgrep -x Headroom
++ pid=1761
++ snap open
++ n=1
++ sleep 1
+++ printf %02d 1
++ screencapture -x out/01-open.png
++ echo '== open'
+== open
++ ./drive list 1761
++ grep -E 'layer|front'
+33 layer 0 {
+frontmost Headroom trusted true
++ ./drive item
+item at (736.0, 0.0, 62.0, 30.0)
++ sleep 2
++ ./drive hover 1761 101 100 210
+hover (707.0, 246.0)
++ ./drive hover 1761 101 120 214
+hover (727.0, 250.0)
++ snap mini
++ n=2
++ sleep 1
+++ printf %02d 2
++ screencapture -x out/02-mini.png
++ echo '== mini'
+== mini
++ ./drive list 1761
++ grep -E 'layer|front'
+40 layer 101 {
+33 layer 0 {
+frontmost Headroom trusted true
++ ./drive key 53
++ sleep 1
++ sleep 14
++ snap update-offered
++ n=3
++ sleep 1
+++ printf %02d 3
++ screencapture -x out/03-update-offered.png
++ echo '== update-offered'
+== update-offered
++ ./drive list 1761
++ grep -E 'layer|front'
+33 layer 0 {
+frontmost Headroom trusted true
++ ./drive at 1761 0 -169 16
+at (533.0, 56.0)
++ sleep 1
++ snap settings
++ n=4
++ sleep 1
+++ printf %02d 4
++ screencapture -x out/04-settings.png
++ echo '== settings'
+== settings
++ ./drive list 1761
++ grep -E 'layer|front'
+33 layer 0 {
+frontmost Headroom trusted true
++ ./drive at 1761 0 -65 501
+at (637.0, 541.0)
++ sleep 1
++ snap clicked-update
++ n=5
++ sleep 1
+++ printf %02d 5
++ screencapture -x out/05-clicked-update.png
++ echo '== clicked-update'
+== clicked-update
++ ./drive list 1761
++ grep -E 'layer|front'
+frontmost Headroom trusted true
++ sleep 20
+++ pgrep -x Headroom
++ pid=2250
++ snap after-update
++ n=6
++ sleep 1
+++ printf %02d 6
++ screencapture -x out/06-after-update.png
++ echo '== after-update'
+== after-update
++ ./drive list 2250
++ grep -E 'layer|front'
+55 layer 0 {
+frontmost Headroom trusted true
++ defaults read /Applications/Headroom.app/Contents/Info CFBundleShortVersionString
+0.1.1
++ pgrep -lx Headroom
+2250 Headroom
++ ls -la /Applications
++ grep -i headroom
+drwxr-xr-x   3 runner  admin    96 Dec 29 07:34 .Headroom.old.app
+drwxr-xr-x   3 runner  staff    96 Dec 29 06:47 Headroom.app
++ ls -la /Users/runner/Library/Caches/Headroom
+ls: /Users/runner/Library/Caches/Headroom: No such file or directory
++ xattr -l /Applications/Headroom.app
++ pkill -x Headroom
