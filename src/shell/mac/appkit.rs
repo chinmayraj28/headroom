@@ -211,7 +211,7 @@ fn in_menu_bar(at: Anchor, screen: NSRect) -> bool {
 
 /// Dress a borderless, transparent window as a menu bar popover and hang it
 /// from `anchor`.
-pub fn hang(window: &Window, anchor: Anchor) {
+pub fn hang(window: &Window, &anchor: &Anchor) {
     /// Between the menu bar and the popover.
     const GAP: f64 = 5.0;
     /// Kept clear at the sides of the screen.
@@ -318,6 +318,12 @@ pub fn use_steady_digits(item: &NSStatusItem) {
         let weight = unsafe { NSFontWeightRegular };
         button.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(size, weight)));
     }
+}
+
+/// Readings are never urgent; let the efficiency cores have them.
+pub fn lower_priority() {
+    // SAFETY: only affects the calling thread.
+    unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0) };
 }
 
 /// Hand freed memory back to the system now rather than when it next asks.

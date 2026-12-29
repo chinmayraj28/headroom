@@ -2,21 +2,32 @@ name: UI check
 on: { push: { branches: [ui-check] } }
 permissions: { contents: write }
 jobs:
-  test:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, windows-11-arm] } }
-    runs-on: ${{ matrix.os }}
+  mac:
+    runs-on: macos-latest
     timeout-minutes: 25
-    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v6
       - run: rustup update stable --no-self-update && rustup default stable
       - uses: Swatinem/rust-cache@v2
-      - run: |
-          mkdir -p out
-          cargo test --lib -- --nocapture > out/log.txt 2>&1 || true
-          cargo test --lib live -- --ignored --nocapture >> out/log.txt 2>&1 || true
+      - run: mkdir -p out; bash check/mac.sh > out/log.txt 2>&1 || true
       - if: always()
         run: |
-          cd out && git init -q -b "out-${{ matrix.os }}" && git add -A
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Log"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "out-${{ matrix.os }}:ui-check-${{ matrix.os }}"
+          cd out && git init -q -b o && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" o:ui-check-macos-latest
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup update stable --no-self-update; rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - shell: pwsh
+        run: |
+          mkdir out -Force | Out-Null
+          & { ./scripts/package-windows.ps1; Get-ChildItem dist; ./check/win.ps1 } *> out/log.txt
+        continue-on-error: true
+      - if: always()
+        shell: bash
+        run: |
+          cd out && git init -q -b o && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" o:ui-check-windows-latest

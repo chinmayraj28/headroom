@@ -130,7 +130,9 @@ pub fn clean_up() {
     #[cfg(windows)]
     system::wait_for_old();
     if let Ok(installed) = system::find() {
-        files::remove(&files::beside(&installed.path, files::NEW));
+        if !files::in_progress(&files::cache()) {
+            files::remove(&files::beside(&installed.path, files::NEW));
+        }
         files::remove(&files::beside(&installed.path, files::OLD));
     }
     files::remove_abandoned(&files::cache());

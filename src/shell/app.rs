@@ -1,49 +1,61 @@
-use super::appkit::{self, Anchor, Previous};
-use super::input::Input;
-use super::menu::{self, MenuBar};
+use super::input::{Input, Shortcut};
+use super::os::{self, Anchor, Previous, Tray};
 use super::sampler::{Reading, Sampler, View};
+use super::updates::Updates;
 use super::window::{Pane, Place, appearance};
 use crate::Show;
 use headroom::platform::{self, Detail, demo::DemoSource};
 use headroom::settings::Settings;
 use headroom::storage::{self, Folder, ScanUpdate};
 use headroom::ui::{Appearance, Command, Event, Key, Ui};
-use objc2::rc::autoreleasepool;
+use headroom::update::{self, Release};
+use headroom::words;
 use std::collections::VecDeque;
 use std::error::Error;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
-use tray_icon::menu::MenuEvent;
-use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
+use std::time::{Duration, Instant, SystemTime};
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
-use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
-use winit::window::WindowId;
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
+use winit::window::{Theme, WindowId};
 
 /// Longest stretch to spend loading icons before letting the event loop turn.
 const ICON_TIME: Duration = Duration::from_millis(6);
 
-/// Clicking the menu bar item can take the focus from the mini view, which
+/// A tray can be gone for a moment, or start up later than we do. After this long
+/// with neither a tray nor a window, nobody can reach the app any more.
+const LONELY: Duration = Duration::from_secs(60);
+
+/// Clicking the tray item can take the focus from the mini view, which
 /// closes it, before the click itself arrives. This is how far apart the two
 /// can be and still be one click.
 const SAME_CLICK: Duration = Duration::from_millis(250);
 
-/// News from other threads and from AppKit callbacks.
-enum Message {
+/// News from other threads and from the system's callbacks.
+pub enum Message {
     Reading(Reading),
     Scan(Which, ScanUpdate),
-    /// The mouse went down on the menu bar item.
+    /// The mouse went down on the item in the menu bar or tray.
     ItemPressed,
     /// And came up again.
     ItemClicked(Option<Anchor>),
     /// Show the full window, whatever state it is in, and press this key in it.
     Open(Option<Key>),
+    /// The system is light or dark. Elsewhere winit tells.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Theme(Theme),
+    /// A check for updates has finished.
+    Checked(Result<Option<Release>, String>),
+    /// The new version is in place, and starts when this one is gone. Or it is not.
+    Installed(Result<(), String>),
+    /// From the tray's menu. The menus of macOS quit by themselves.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    Quit,
 }
 
 /// The two places a UI can be.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Which {
+pub enum Which {
     Window,
     Mini,
 }
@@ -55,14 +67,17 @@ pub fn run(demo: Option<Settings>, show: Show) -> Result<(), Box<dyn Error>> {
         Some(settings) => (true, settings),
         None => (false, Settings::load()),
     };
-    let mut builder = EventLoop::with_user_event();
-    builder.with_default_menu(false);
-    if show != Show::Window {
-        builder.with_activation_policy(ActivationPolicy::Accessory).with_activate_ignoring_other_apps(false);
+    if !demo {
+        // First, because after an update this waits for the old version to be gone,
+        // and until then we would not be the only copy.
+        update::clean_up();
+        if !os::is_only_copy(show == Show::Window) {
+            return Ok(());
+        }
     }
-    let event_loop = builder.build()?;
+    let event_loop = os::event_loop(show == Show::Window)?;
     let proxy = event_loop.create_proxy();
-    forward_clicks(&proxy);
+    os::listen(&proxy);
 
     let to = proxy.clone();
     let sampler = Sampler::start(
@@ -83,10 +98,12 @@ pub fn run(demo: Option<Settings>, show: Show) -> Result<(), Box<dyn Error>> {
         settings,
         place: None,
         paused: false,
-        menu_bar: None,
+        tray: None,
+        lonely: None,
         mini_closed: None,
         press_closes: false,
         icons: VecDeque::new(),
+        updates: Updates::new(SystemTime::now()),
         trim: false,
     };
     if show == Show::Nothing {
@@ -94,31 +111,6 @@ pub fn run(demo: Option<Settings>, show: Show) -> Result<(), Box<dyn Error>> {
     }
     event_loop.run_app(&mut app)?;
     Ok(())
-}
-
-fn forward_clicks(proxy: &EventLoopProxy<Message>) {
-    let to = proxy.clone();
-    TrayIconEvent::set_event_handler(Some(move |event| {
-        if let TrayIconEvent::Click { button: MouseButton::Left, button_state, .. } = event {
-            let _ = to.send_event(match button_state {
-                MouseButtonState::Down => Message::ItemPressed,
-                MouseButtonState::Up => Message::ItemClicked(appkit::clicked_anchor()),
-            });
-        }
-    }));
-    let to = proxy.clone();
-    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
-        let message = match event.id().as_ref() {
-            menu::OPEN => Message::Open(None),
-            menu::SETTINGS => Message::Open(Some(Key::Settings)),
-            _ => return,
-        };
-        let _ = to.send_event(message);
-    })));
-    let to = proxy.clone();
-    appkit::on_reopen(move || {
-        let _ = to.send_event(Message::Open(None));
-    });
 }
 
 fn interval(settings: &Settings) -> Duration {
@@ -158,7 +150,7 @@ impl Face {
     }
 }
 
-/// The small view under the menu bar item. Exists only while it is open.
+/// The small view beside the tray item. Exists only while it is open.
 struct Mini {
     face: Face,
     /// Who had the focus before, if it was another app.
@@ -168,7 +160,7 @@ struct Mini {
     had_focus: bool,
     /// Opened from the command line, and not to be closed by a stray click.
     stays: bool,
-    /// Set to close it once AppKit has finished with the event that said so.
+    /// Set to close it once the system has finished with the event that said so.
     leaving: Option<Leave>,
 }
 
@@ -193,13 +185,17 @@ struct App {
     place: Option<Place>,
     /// The full window has been paused. The mini view never is.
     paused: bool,
-    menu_bar: Option<MenuBar>,
+    /// The item in the menu bar or tray.
+    tray: Option<Tray>,
+    /// Since when there has been neither a tray nor a window.
+    lonely: Option<Instant>,
     mini_closed: Option<Instant>,
-    /// The mouse button went down on the menu bar item to close the mini view,
+    /// The mouse button went down on the tray item to close the mini view,
     /// so letting go must not open it again.
     press_closes: bool,
     /// Icons the UIs are waiting for, as bundle path and size.
     icons: VecDeque<(Arc<str>, u32)>,
+    updates: Updates,
     /// A window has just gone: return its memory at the next quiet moment.
     trim: bool,
 }
@@ -218,7 +214,7 @@ impl App {
 
     fn open_window(&mut self, event_loop: &ActiveEventLoop) {
         self.close_mini(Leave::LostFocus);
-        appkit::come_forward();
+        os::come_forward();
         if self.main.pane.is_none() {
             self.follow_system(event_loop);
             let size = self.main.ui.start_size();
@@ -237,23 +233,30 @@ impl App {
         }
     }
 
-    fn close_window(&mut self) {
+    fn close_window(&mut self, event_loop: &ActiveEventLoop) {
         let Some(pane) = self.main.pane.take() else {
             return;
         };
-        self.place = pane.place();
+        self.place = Some(pane.place());
         drop(pane);
         self.main.input = Input::default();
         self.trim = true;
         self.update_sampler();
-        appkit::step_back();
+        os::step_back();
+        if !self.has_home() {
+            eprintln!("headroom: there is no tray to stay in, so closing the window quits");
+            event_loop.exit();
+        }
     }
 
     fn open_mini(&mut self, event_loop: &ActiveEventLoop, anchor: Anchor, stays: bool) {
         let previous = Previous::now();
         self.follow_system(event_loop);
         let mut face = Face::new(self.main.ui.mini());
-        match Pane::open_mini(event_loop, anchor, self.settings.mode) {
+        if let Some(status) = self.updates.status() {
+            face.ui.update_status(status.clone());
+        }
+        match Pane::open_mini(event_loop, &anchor, self.settings.mode) {
             Ok(pane) => face.pane = Some(pane),
             Err(e) => {
                 eprintln!("headroom: could not open the mini view: {e}");
@@ -262,11 +265,11 @@ impl App {
         }
         face.draw();
         if let Some(pane) = &face.pane {
-            appkit::pop_up(&pane.window, self.main.pane.is_none());
+            os::pop_up(&pane.window, self.main.pane.is_none());
         }
         self.mini = Some(Mini { face, previous, had_focus: false, stays, leaving: None });
-        if let Some(menu_bar) = &self.menu_bar {
-            menu_bar.highlight(true);
+        if let Some(tray) = &self.tray {
+            tray.highlight(true);
         }
         self.update_sampler();
         self.sampler.read_now();
@@ -286,10 +289,10 @@ impl App {
         }
         drop(mini);
         if why == Leave::Dismissed && alone {
-            appkit::hide();
+            os::hide();
         }
-        if let Some(menu_bar) = &self.menu_bar {
-            menu_bar.highlight(false);
+        if let Some(tray) = &self.tray {
+            tray.highlight(false);
         }
         self.mini_closed = Some(Instant::now());
         self.trim = true;
@@ -299,7 +302,7 @@ impl App {
     /// The system may have changed between light and dark while there was no
     /// window to tell us.
     fn follow_system(&mut self, event_loop: &ActiveEventLoop) {
-        if let Some(theme) = event_loop.system_theme() {
+        if let Some(theme) = os::system_theme(event_loop, &self.proxy) {
             self.main.ui.set_appearance(appearance(theme));
         }
     }
@@ -327,7 +330,7 @@ impl App {
                 self.press_closes = self.mini.is_some() || self.mini_closed.is_some_and(|at| at.elapsed() < SAME_CLICK);
             }
             Message::ItemClicked(anchor) => {
-                let anchor = anchor.or_else(|| self.menu_bar.as_ref()?.anchor());
+                let anchor = anchor.or_else(|| self.tray.as_ref()?.anchor());
                 if std::mem::take(&mut self.press_closes) {
                     self.close_mini(Leave::Dismissed);
                 } else if let Some(anchor) = anchor {
@@ -340,12 +343,23 @@ impl App {
                     self.main.ui.event(Event::Key(key), Instant::now());
                 }
             }
+            Message::Theme(theme) => self.faces().for_each(|f| f.ui.set_appearance(appearance(theme))),
+            Message::Checked(result) => {
+                self.updates.checked(result);
+                self.show_update_status();
+            }
+            Message::Installed(Ok(())) => event_loop.exit(),
+            Message::Installed(Err(reason)) => {
+                self.updates.install_failed(reason);
+                self.show_update_status();
+            }
+            Message::Quit => event_loop.exit(),
         }
     }
 
     fn take_reading(&mut self, event_loop: &ActiveEventLoop, reading: Reading) {
-        if let Some(menu_bar) = &mut self.menu_bar {
-            menu_bar.show(&reading.snapshot.memory);
+        if let Some(tray) = &mut self.tray {
+            tray.show(&reading.snapshot.memory);
         }
         // Glances are for the menu bar; most of the snapshot is blank.
         if reading.detail == Detail::Full {
@@ -357,18 +371,69 @@ impl App {
             }
         }
         if std::mem::take(&mut self.trim) {
-            appkit::trim_memory();
+            os::trim_memory();
         }
+        if !self.demo && self.settings.check_updates && self.updates.is_due(SystemTime::now()) {
+            self.check_for_update();
+        }
+        self.leave_if_lonely(event_loop);
         // The menu bar takes a moment to give a new item its place.
         if self.show == Show::Mini
-            && let Some(anchor) = self.menu_bar.as_ref().and_then(MenuBar::anchor)
+            && let Some(anchor) = self.tray.as_ref().and_then(Tray::anchor)
         {
             self.show = Show::Nothing;
             self.open_mini(event_loop, anchor, true);
         }
     }
 
-    fn handle(&mut self, which: Which, event: WindowEvent) {
+    /// Whether there is a way back to the app once its windows are closed. On macOS
+    /// opening it again always is.
+    fn has_home(&self) -> bool {
+        cfg!(target_os = "macos") || self.tray.as_ref().is_some_and(Tray::is_shown)
+    }
+
+    /// Without a tray or a window there is no way to reach the app, so do not linger.
+    fn leave_if_lonely(&mut self, event_loop: &ActiveEventLoop) {
+        if self.main.pane.is_some() || self.mini.is_some() || self.has_home() {
+            self.lonely = None;
+        } else if self.lonely.get_or_insert_with(Instant::now).elapsed() > LONELY {
+            eprintln!("headroom: there is no tray to stay in, so quitting");
+            event_loop.exit();
+        }
+    }
+
+    fn check_for_update(&self) {
+        self.in_background("update", || Message::Checked(update::check()));
+    }
+
+    fn install_update(&mut self) {
+        let Some(release) = self.updates.install() else {
+            return;
+        };
+        self.show_update_status();
+        // Come back the way we left.
+        let args: &[&str] = if self.main.pane.is_some() { &[] } else { &["--background"] };
+        self.in_background("update", move || Message::Installed(update::install(&release, args)));
+    }
+
+    /// Runs `work` on a thread of its own and delivers what comes of it.
+    fn in_background(&self, name: &str, work: impl FnOnce() -> Message + Send + 'static) {
+        let proxy = self.proxy.clone();
+        let started = std::thread::Builder::new().name(name.into()).spawn(move || {
+            let _ = proxy.send_event(work());
+        });
+        if let Err(e) = started {
+            eprintln!("headroom: could not start a thread: {e}");
+        }
+    }
+
+    fn show_update_status(&mut self) {
+        if let Some(status) = self.updates.status().cloned() {
+            self.faces().for_each(|f| f.ui.update_status(status.clone()));
+        }
+    }
+
+    fn handle(&mut self, event_loop: &ActiveEventLoop, which: Which, event: WindowEvent) {
         if let (Which::Mini, Some(mini)) = (which, &mut self.mini) {
             match event {
                 WindowEvent::Focused(true) => mini.had_focus = true,
@@ -378,28 +443,29 @@ impl App {
                 _ => {}
             }
         }
+        if event == WindowEvent::Focused(true) {
+            os::check_theme(&self.proxy);
+        }
         let Some(face) = self.face(which) else {
             return;
         };
         let Some(pane) = &mut face.pane else {
             return;
         };
+        let shortcut = face.input.shortcut(&event);
+        let hidden = os::hidden(&event);
+        if let Some(hidden) = hidden {
+            pane.hidden = hidden;
+        }
         match event {
-            WindowEvent::CloseRequested => match which {
-                Which::Window => self.close_window(),
-                Which::Mini => self.dismiss_mini(),
-            },
-            WindowEvent::RedrawRequested => face.draw(),
+            _ if shortcut == Some(Shortcut::Quit) => event_loop.exit(),
+            _ if shortcut == Some(Shortcut::Close) => self.close(event_loop, which),
+            WindowEvent::CloseRequested => self.close(event_loop, which),
             // Drawing here, not on the next turn of the loop, keeps the picture
             // in step with the window's edge during a live resize.
-            WindowEvent::Resized(_) => face.draw(),
+            WindowEvent::RedrawRequested | WindowEvent::Resized(_) | WindowEvent::Occluded(_) => face.draw(),
             WindowEvent::ThemeChanged(theme) => {
                 self.faces().for_each(|f| f.ui.set_appearance(appearance(theme)));
-            }
-            WindowEvent::Occluded(hidden) => {
-                pane.hidden = hidden;
-                face.draw();
-                self.update_sampler();
             }
             event => {
                 if let Some(event) = face.input.translate(&event, pane.window.scale_factor()) {
@@ -407,8 +473,18 @@ impl App {
                 }
             }
         }
+        if hidden.is_some() {
+            self.update_sampler();
+        }
         // Not left for later: a window drag has to start during the click.
         self.carry_out(which);
+    }
+
+    fn close(&mut self, event_loop: &ActiveEventLoop, which: Which) {
+        match which {
+            Which::Window => self.close_window(event_loop),
+            Which::Mini => self.dismiss_mini(),
+        }
     }
 
     fn dismiss_mini(&mut self) {
@@ -444,13 +520,22 @@ impl App {
                     // By message, because it closes the window this may have come from.
                     let _ = self.proxy.send_event(Message::Open(then));
                 }
-                Command::CheckForUpdate | Command::InstallUpdate => {}
+                Command::CheckForUpdate | Command::InstallUpdate if self.demo => {
+                    self.notify(which, "This is demo data, so there are no updates");
+                }
+                Command::CheckForUpdate => {
+                    if self.updates.ask(SystemTime::now()) {
+                        self.check_for_update();
+                    }
+                    self.show_update_status();
+                }
+                Command::InstallUpdate => self.install_update(),
                 Command::Dismiss => self.dismiss_mini(),
                 // The mini view keeps its size and its place.
                 Command::Resize { .. } | Command::DragWindow if which == Which::Mini => {}
                 Command::Resize { width, height } => {
                     if let Some(pane) = &self.main.pane {
-                        appkit::resize(&pane.window, width.into(), height.into());
+                        os::resize(&pane.window, width.into(), height.into());
                         self.main.draw();
                     }
                 }
@@ -478,12 +563,12 @@ impl App {
             eprintln!("headroom: could not save settings: {e}");
         }
         self.sampler.set_interval(interval(&settings));
-        if let Some(menu_bar) = &mut self.menu_bar {
-            menu_bar.set_with_percent(settings.menu_bar_percent);
+        if let Some(tray) = &mut self.tray {
+            tray.set_with_percent(settings.menu_bar_percent);
         }
         if settings.mode != self.settings.mode {
             for face in self.faces() {
-                if let Some(system) = face.pane.as_ref().and_then(|p| p.set_mode(settings.mode)) {
+                if let Some(system) = face.pane.as_mut().and_then(|p| p.set_mode(settings.mode)) {
                     face.ui.set_appearance(system);
                 }
             }
@@ -525,17 +610,15 @@ impl App {
     }
 }
 
-// Callbacks caused by timers and other threads can run many times before AppKit
-// drains its own autorelease pool, so each one brings a pool along.
 impl ApplicationHandler<Message> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        autoreleasepool(|_| {
-            if let Err(e) = menu::install_app_menu() {
+        os::pool(|| {
+            if let Err(e) = os::started() {
                 eprintln!("headroom: no app menu: {e}");
             }
-            match MenuBar::new(self.settings.menu_bar_percent) {
-                Ok(menu_bar) => self.menu_bar = Some(menu_bar),
-                Err(e) => eprintln!("headroom: no menu bar item: {e}"),
+            match Tray::new(&self.proxy, self.settings.menu_bar_percent) {
+                Ok(tray) => self.tray = Some(tray),
+                Err(e) => eprintln!("headroom: no {} item: {e}", words::TRAY),
             }
             if self.show == Show::Window {
                 self.open_window(event_loop);
@@ -544,10 +627,10 @@ impl ApplicationHandler<Message> for App {
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, message: Message) {
-        autoreleasepool(|_| self.receive(event_loop, message));
+        os::pool(|| self.receive(event_loop, message));
     }
 
-    fn window_event(&mut self, _: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         let shows = |face: &Face| face.pane.as_ref().is_some_and(|p| p.window.id() == id);
         let which = if shows(&self.main) {
             Which::Window
@@ -557,11 +640,11 @@ impl ApplicationHandler<Message> for App {
             // Events can still arrive for a window that has just been closed.
             return;
         };
-        autoreleasepool(|_| self.handle(which, event));
+        os::pool(|| self.handle(event_loop, which, event));
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        autoreleasepool(|_| {
+        os::pool(|| {
             self.carry_out(Which::Window);
             self.carry_out(Which::Mini);
             if let Some(why) = self.mini.as_ref().and_then(|m| m.leaving) {

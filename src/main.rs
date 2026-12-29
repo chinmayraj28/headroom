@@ -1,16 +1,19 @@
-//! The Headroom app: a small window, a menu bar item, and a sampler thread.
+//! The Headroom app: a small window, a menu bar or tray item, and a sampler thread.
+
+// Release builds on Windows should not open a console window.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod probe;
-#[cfg(any(target_os = "macos", test))]
 mod shell;
 
 use headroom::settings::{Look, Settings};
+use headroom::words;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
 Usage: headroom [options]
 
-  --background   Start in the menu bar without opening the window
+  --background   Start in the TRAY without opening the window
   --demo         Show made-up data; saved settings are left alone
     --look NAME  Open on this look: signal, dial or map
     --advanced   Open on the Advanced view
@@ -24,7 +27,7 @@ Usage: headroom [options]
 enum Show {
     Window,
     Mini,
-    /// Just the menu bar item.
+    /// Just the item in the menu bar or tray.
     Nothing,
 }
 
@@ -83,35 +86,32 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Task, String> {
     Ok(Task::Run { demo, show })
 }
 
+fn usage() -> String {
+    USAGE.replace("TRAY", words::TRAY)
+}
+
 fn main() -> ExitCode {
-    match parse(std::env::args().skip(1)) {
-        Ok(Task::Run { demo, show }) => return run(demo, show),
+    let task = parse(std::env::args().skip(1));
+    if let Ok(Task::Run { demo, show }) = task {
+        return match shell::run(demo, show) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("headroom: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    shell::use_console();
+    match task {
         Ok(Task::Probe) => print!("{}", probe::run()),
         Ok(Task::Version) => println!("headroom {}", env!("CARGO_PKG_VERSION")),
-        Ok(Task::Help) => println!("{USAGE}"),
+        Ok(_) => println!("{}", usage()),
         Err(problem) => {
-            eprintln!("headroom: {problem}\n\n{USAGE}");
+            eprintln!("headroom: {problem}\n\n{}", usage());
             return ExitCode::from(2);
         }
     }
     ExitCode::SUCCESS
-}
-
-#[cfg(target_os = "macos")]
-fn run(demo: Option<Settings>, show: Show) -> ExitCode {
-    match shell::run(demo, show) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("headroom: {e}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn run(_demo: Option<Settings>, _show: Show) -> ExitCode {
-    eprintln!("headroom: the window only runs on macOS; try --probe");
-    ExitCode::FAILURE
 }
 
 #[cfg(test)]
