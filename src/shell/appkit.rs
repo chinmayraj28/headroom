@@ -3,19 +3,23 @@
 use objc2::ffi::class_addMethod;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, Imp, Sel};
-use objc2::{MainThreadMarker, sel};
+use objc2::{MainThreadMarker, class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSColorSpace, NSFont, NSFontWeightRegular, NSStatusItem, NSView,
-    NSViewLayerContentsRedrawPolicy,
+    NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy, NSColorSpace, NSFont,
+    NSFontWeightRegular, NSPopUpMenuWindowLevel, NSRunningApplication, NSScreen, NSStatusItem, NSView,
+    NSViewLayerContentsRedrawPolicy, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use std::sync::OnceLock;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
 
+fn main_thread() -> MainThreadMarker {
+    MainThreadMarker::new().expect("AppKit is main thread only")
+}
+
 fn app() -> Retained<NSApplication> {
-    let mtm = MainThreadMarker::new().expect("AppKit is main thread only");
-    NSApplication::sharedApplication(mtm)
+    NSApplication::sharedApplication(main_thread())
 }
 
 /// Be an ordinary app: Dock icon, app menu, frontmost.
@@ -30,9 +34,30 @@ pub fn come_forward() {
 
 /// Live in the menu bar only, and give the focus back to whichever app had it.
 pub fn step_back() {
-    let app = app();
-    app.hide(None);
-    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+    hide();
+    app().setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+}
+
+/// Hiding is what makes macOS go back to the app used before this one.
+pub fn hide() {
+    app().hide(None);
+}
+
+/// Another app that had the focus.
+pub struct Previous(Retained<NSRunningApplication>);
+
+impl Previous {
+    /// The app in front, unless it is this one.
+    pub fn now() -> Option<Previous> {
+        if app().isActive() {
+            return None;
+        }
+        NSWorkspace::sharedWorkspace().frontmostApplication().map(Previous)
+    }
+
+    pub fn return_focus(&self) {
+        self.0.activateWithOptions(NSApplicationActivationOptions::empty());
+    }
 }
 
 type Reopen = Box<dyn Fn() + Send + Sync>;
@@ -94,6 +119,10 @@ fn ns_view(window: &Window) -> Option<Retained<NSView>> {
     unsafe { Retained::retain(handle.ns_view.as_ptr().cast()) }
 }
 
+fn ns_window(window: &Window) -> Option<Retained<NSWindow>> {
+    ns_view(window)?.window()
+}
+
 /// Set up a new window for drawing into a layer of our own.
 pub fn prepare(window: &Window) {
     let Some(view) = ns_view(window) else {
@@ -112,7 +141,7 @@ pub fn prepare(window: &Window) {
 /// Resize the content, keeping the top left corner where it is unless that
 /// would push the window off the screen.
 pub fn resize(window: &Window, width: f64, height: f64) {
-    let Some(ns_window) = ns_view(window).and_then(|v| v.window()) else {
+    let Some(ns_window) = ns_window(window) else {
         return;
     };
     let old = ns_window.frame();
@@ -138,10 +167,112 @@ fn keep_inside(at: f64, length: f64, start: f64, room: f64) -> f64 {
     at.min(start + room - length).max(start)
 }
 
+/// The middle of a menu bar item's lower edge, in AppKit's screen coordinates.
+/// These are points on one plane shared by all displays, whatever their scale.
+#[derive(Clone, Copy, Debug)]
+pub struct Anchor {
+    x: f64,
+    y: f64,
+}
+
+impl Anchor {
+    fn under(window: &NSWindow) -> Anchor {
+        let frame = window.frame();
+        Anchor { x: frame.origin.x + frame.size.width / 2.0, y: frame.origin.y }
+    }
+}
+
+/// The menu bar item under the click being handled right now. With several
+/// displays the item appears on each, and this is the one that was clicked.
+pub fn clicked_anchor() -> Option<Anchor> {
+    let window = app().currentEvent()?.window(main_thread())?;
+    Some(Anchor::under(&window))
+}
+
+/// Where the item is, or `None` while it has not been given a place yet.
+pub fn item_anchor(item: &NSStatusItem) -> Option<Anchor> {
+    let window = item.button(main_thread())?.window()?;
+    window.screen().map(|_| Anchor::under(&window))
+}
+
+pub fn highlight(item: &NSStatusItem, on: bool) {
+    if let Some(button) = item.button(main_thread()) {
+        button.highlight(on);
+    }
+}
+
+/// Dress a borderless, transparent window as a menu bar popover and hang it
+/// from `anchor`.
+pub fn hang(window: &Window, anchor: Anchor) {
+    /// Between the menu bar and the popover.
+    const GAP: f64 = 5.0;
+    /// Kept clear at the sides of the screen.
+    const MARGIN: f64 = 8.0;
+    const RADIUS: f64 = 12.0;
+
+    let (Some(view), Some(ns_window)) = (ns_view(window), ns_window(window)) else {
+        return;
+    };
+    // SAFETY: winit's views are layer-backed, and these are CALayer properties.
+    unsafe {
+        let layer: Option<Retained<AnyObject>> = msg_send![&view, layer];
+        if let Some(layer) = layer {
+            let () = msg_send![&layer, setCornerRadius: RADIUS];
+            let () = msg_send![&layer, setMasksToBounds: true];
+        }
+    }
+    ns_window.setLevel(NSPopUpMenuWindowLevel);
+    ns_window.setCollectionBehavior(
+        NSWindowCollectionBehavior::CanJoinAllSpaces
+            | NSWindowCollectionBehavior::FullScreenAuxiliary
+            | NSWindowCollectionBehavior::Transient
+            | NSWindowCollectionBehavior::IgnoresCycle,
+    );
+    ns_window.setExcludedFromWindowsMenu(true);
+
+    let size = ns_window.frame().size;
+    let mut origin = NSPoint::new(anchor.x - size.width / 2.0, anchor.y - GAP - size.height);
+    let holds = |r: NSRect| {
+        (r.origin.x..=r.origin.x + r.size.width).contains(&anchor.x)
+            && (r.origin.y..=r.origin.y + r.size.height).contains(&anchor.y)
+    };
+    let screens = NSScreen::screens(main_thread());
+    if let Some(screen) = screens.iter().find(|s| holds(s.frame())) {
+        let room = screen.visibleFrame();
+        let width = room.size.width - 2.0 * MARGIN;
+        origin.x = keep_inside(origin.x, size.width, room.origin.x + MARGIN, width);
+        origin.y = keep_inside(origin.y, size.height, room.origin.y, room.size.height);
+    }
+    ns_window.setFrameOrigin(origin);
+}
+
+/// Bring up a popover and give it the keyboard. `alone` says there is no other
+/// window that must stay where it is.
+pub fn pop_up(window: &Window, alone: bool) {
+    let Some(ns_window) = ns_window(window) else {
+        return;
+    };
+    let app = app();
+    app.unhideWithoutActivation();
+    ns_window.makeKeyAndOrderFront(None);
+    // The shadow follows the rounded corners only if they are on screen by the
+    // time it is worked out.
+    // SAFETY: a class method without arguments.
+    let () = unsafe { msg_send![class!(CATransaction), flush] };
+    ns_window.invalidateShadow();
+    #[allow(deprecated)]
+    if alone {
+        app.activateIgnoringOtherApps(true);
+    } else {
+        // Unlike the call above, this leaves the app's other windows behind.
+        let options = NSApplicationActivationOptions::ActivateIgnoringOtherApps;
+        NSRunningApplication::currentApplication().activateWithOptions(options);
+    }
+}
+
 /// Digits of equal width, so neighbouring items do not shuffle as the number changes.
 pub fn use_steady_digits(item: &NSStatusItem) {
-    let mtm = MainThreadMarker::new().expect("AppKit is main thread only");
-    if let Some(button) = item.button(mtm) {
+    if let Some(button) = item.button(main_thread()) {
         // 0 asks for the standard menu bar size.
         let size = NSFont::menuBarFontOfSize(0.0).pointSize();
         // SAFETY: a constant exported by AppKit.

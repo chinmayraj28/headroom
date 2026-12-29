@@ -1,6 +1,7 @@
 //! The window and the pixels in it. Dropping a [`Pane`] frees both.
 
-use super::{appkit, pixels::rgba_to_rgb};
+use super::appkit::{self, Anchor};
+use super::pixels::rgba_to_rgb;
 use headroom::settings::Mode;
 use headroom::ui::{self, Appearance, Ui};
 use softbuffer::{Context, Surface};
@@ -12,7 +13,7 @@ use tiny_skia::PixmapMut;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event_loop::{ActiveEventLoop, OwnedDisplayHandle};
 use winit::platform::macos::WindowAttributesExtMacOS;
-use winit::window::{Theme, Window};
+use winit::window::{Theme, Window, WindowAttributes, WindowButtons};
 
 /// No point drawing faster than the fastest displays can show.
 const MIN_FRAME: Duration = Duration::from_millis(8);
@@ -52,6 +53,27 @@ impl Pane {
         if let Some(place) = place.filter(|p| on_a_screen(event_loop, p.position)) {
             attributes = attributes.with_position(place.position);
         }
+        Pane::new(event_loop, attributes)
+    }
+
+    /// The mini view, hanging from the menu bar. It stays invisible until
+    /// [`appkit::pop_up`], so that its first picture can be ready in time.
+    pub fn open_mini(event_loop: &ActiveEventLoop, anchor: Anchor, mode: Mode) -> Result<Pane, Box<dyn Error>> {
+        let attributes = Window::default_attributes()
+            .with_title("Headroom")
+            .with_inner_size(LogicalSize::new(ui::MINI_SIZE.0, ui::MINI_SIZE.1))
+            .with_theme(theme(mode))
+            .with_visible(false)
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_resizable(false)
+            .with_enabled_buttons(WindowButtons::empty());
+        let pane = Pane::new(event_loop, attributes)?;
+        appkit::hang(&pane.window, anchor);
+        Ok(pane)
+    }
+
+    fn new(event_loop: &ActiveEventLoop, attributes: WindowAttributes) -> Result<Pane, Box<dyn Error>> {
         let window = Rc::new(event_loop.create_window(attributes)?);
         appkit::prepare(&window);
         let context = Context::new(event_loop.owned_display_handle())?;

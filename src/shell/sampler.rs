@@ -67,7 +67,6 @@ impl Sampler {
     pub fn hurry(&self) {
         self.send(Control::Within(HURRY));
     }
-    #[allow(dead_code)]
     pub fn read_now(&self) {
         self.send(Control::Within(Duration::ZERO));
     }

@@ -48,6 +48,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleDisplayName</key><string>Headroom</string>
     <key>CFBundleExecutable</key><string>Headroom</string>
+    <key>CFBundleGetInfoString</key><string>See how much room your Mac has left. A tiny RAM, CPU and storage monitor for macOS with a menu bar mini view, live graphs and one-click quit. Written in Rust.</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>app.headroom.mac</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

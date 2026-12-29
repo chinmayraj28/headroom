@@ -1,6 +1,6 @@
 //! The menu bar item and the app menu.
 
-use super::appkit;
+use super::appkit::{self, Anchor};
 use headroom::model::Memory;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Transform};
 use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
@@ -57,6 +57,7 @@ impl MenuBar {
     pub fn new(with_percent: bool) -> Result<MenuBar> {
         let menu = Menu::with_items(&[
             &MenuItem::with_id(OPEN, "Open Headroom", true, None),
+            &MenuItem::with_id(SETTINGS, "Settings…", true, None),
             &PredefinedMenuItem::separator(),
             &PredefinedMenuItem::quit(Some("Quit Headroom")),
         ])?;
@@ -83,6 +84,17 @@ impl MenuBar {
     fn update_title(&self) {
         let percent = self.percent.filter(|_| self.with_percent);
         self.tray.set_title(percent.map(|p| format!("{p}%")));
+    }
+
+    /// Where a view opened from the item should hang, once the item is on screen.
+    pub fn anchor(&self) -> Option<Anchor> {
+        self.tray.ns_status_item().and_then(|item| appkit::item_anchor(&item))
+    }
+
+    pub fn highlight(&self, on: bool) {
+        if let Some(item) = self.tray.ns_status_item() {
+            appkit::highlight(&item, on);
+        }
     }
 
     pub fn show(&mut self, memory: &Memory) {
