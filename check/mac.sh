@@ -10,7 +10,7 @@ open /Applications/Headroom.app; sleep 6; pid=$(pgrep -x Headroom); snap open
 ./drive item; sleep 2; ./drive hover $pid 101 100 210; ./drive hover $pid 101 120 214; snap mini; ./drive key 53; sleep 1
 sleep 14; snap update-offered
 ./drive at $pid 0 -169 16; sleep 1; snap settings
-./drive at $pid 0 -65 451; sleep 1; snap clicked-update
-sleep 15; pid=$(pgrep -x Headroom); snap after-update
+./drive at $pid 0 -65 501; sleep 1; snap clicked-update
+sleep 20; pid=$(pgrep -x Headroom); snap after-update
 defaults read /Applications/Headroom.app/Contents/Info CFBundleShortVersionString; pgrep -lx Headroom; ls -la /Applications | grep -i headroom; ls -la ~/Library/Caches/Headroom; xattr -l /Applications/Headroom.app
 pkill -x Headroom

@@ -20,5 +20,4 @@ At $p -55 47; Snap "advanced"
 Start-Process $exe; Start-Sleep 2; Write-Host "copies $((Get-Process Headroom).Count)"
 $p.CloseMainWindow() | Out-Null; Start-Sleep 3; $p.Refresh(); Write-Host "alive after close: $(!$p.HasExited) working $($p.WorkingSet64/1MB) private $($p.PrivateMemorySize64/1MB)"; Snap "closed"
 Stop-Process -Name Headroom -Force
-foreach ($l in 'signal','dial','map') { $p = Start-Process $exe "--demo --look $l --mini" -PassThru; Start-Sleep 5; Snap "mini-$l"; Stop-Process $p -Force
-$p = Start-Process $exe "--demo --look $l --advanced" -PassThru; Start-Sleep 5; Snap "adv-$l"; Stop-Process $p -Force }
+$p = Start-Process $exe -PassThru; Start-Sleep 4; At $p -200 47; Snap "settings"; Stop-Process $p -Force
