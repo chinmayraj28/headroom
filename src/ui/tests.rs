@@ -85,6 +85,29 @@ fn quitting_takes_one_click_and_forcing_takes_a_hold() {
 }
 
 #[test]
+fn a_double_click_does_not_take_the_next_app_too() {
+    let mut r = Rig::new(Look::Signal, false);
+    let row = r.find(|d| matches!(d, Do::Menu(_)));
+    r.point(row);
+    let quit = r.find(|d| matches!(d, Do::Quit(_)));
+    r.click(|d| matches!(d, Do::Quit(_)));
+    assert_eq!(r.stops(), [Stop::Quit]);
+
+    // The app goes, and the next row takes its place under the pointer.
+    let mut s = r.source.sample(Detail::Full);
+    s.processes.retain(|p| &*p.app != "Google Chrome");
+    r.now = Instant::now();
+    r.ui.push(s);
+    r.draw();
+    r.point(quit);
+    r.click(|d| matches!(d, Do::Quit(_)));
+    assert_eq!(r.stops(), []);
+    r.now += SETTLE + Duration::from_millis(50);
+    r.click(|d| matches!(d, Do::Quit(_)));
+    assert_eq!(r.stops(), [Stop::Quit]);
+}
+
+#[test]
 fn sliding_off_a_button_cancels_it() {
     let mut r = Rig::new(Look::Dial, false);
     let row = r.find(|d| matches!(d, Do::Menu(_)));

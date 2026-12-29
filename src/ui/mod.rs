@@ -139,6 +139,9 @@ const HOLD: Duration = Duration::from_millis(800);
 const STUBBORN: Duration = Duration::from_secs(5);
 /// After this long we assume the person cancelled the quit.
 const FORGET: Duration = Duration::from_secs(30);
+/// When a row leaves, the next one slides under the pointer. Quit clicks this
+/// soon afterwards were meant for the row that left.
+const SETTLE: Duration = Duration::from_millis(900);
 const TOAST: Duration = Duration::from_secs(4);
 const FRAME: Duration = Duration::from_millis(16);
 
@@ -311,6 +314,8 @@ pub(crate) struct State {
     rows: Vec<(Row, Rect, ListId)>,
     hold: Option<Hold>,
     stopping: Vec<Stopping>,
+    /// When something we stopped was last seen to be gone.
+    departed: Option<Instant>,
     commands: Vec<Command>,
     simple_size: (f32, f32),
     advanced_size: (f32, f32),
@@ -360,6 +365,7 @@ impl Ui {
             rows: Vec::new(),
             hold: None,
             stopping: Vec::new(),
+            departed: None,
             commands: Vec::new(),
             simple_size: START_SIZE,
             advanced_size: (ADVANCED_WIDTH, START_SIZE.1),
@@ -404,7 +410,11 @@ impl Ui {
         if !snapshot.processes.is_empty() {
             s.apps = group_apps(&snapshot.processes);
             let alive = |pid: &i32| snapshot.processes.iter().any(|p| p.pid == *pid);
+            let before = s.stopping.len();
             s.stopping.retain(|x| x.pids.iter().any(alive));
+            if s.stopping.len() < before {
+                s.departed = Some(Instant::now());
+            }
             if s.menu.as_ref().is_some_and(|m| !m.row.pids.iter().any(alive)) {
                 s.menu = None;
                 s.hold = None;
@@ -718,6 +728,7 @@ impl Ui {
                 s.menu = Some(Menu { row, x, y, focus: None });
             }
             Do::CloseMenu => s.menu = None,
+            Do::Quit(_) if s.departed.is_some_and(|t| s.now.saturating_duration_since(t) < SETTLE) => {}
             Do::Quit(row) => {
                 s.menu = None;
                 s.stopping.retain(|x| x.key != row.key);
