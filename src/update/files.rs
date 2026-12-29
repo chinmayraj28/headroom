@@ -59,16 +59,24 @@ fn private(builder: &mut fs::DirBuilder) -> &mut fs::DirBuilder {
     builder
 }
 
+/// Work folders in the cache, with the time since anything was last put in each.
+fn work_folders(cache: &Path) -> impl Iterator<Item = (PathBuf, Duration)> {
+    let entries = fs::read_dir(cache).into_iter().flatten().flatten();
+    entries.filter(|e| e.file_name().to_string_lossy().starts_with(PREFIX)).map(|e| {
+        let changed = e.metadata().and_then(|m| m.modified()).ok();
+        (e.path(), changed.and_then(|t| t.elapsed().ok()).unwrap_or_default())
+    })
+}
+
+/// Is another copy of the app installing an update right now, as far as one can tell?
+pub fn in_progress(cache: &Path) -> bool {
+    work_folders(cache).any(|(_, age)| age < Duration::from_secs(15 * 60))
+}
+
 /// Remove work folders from updates that were cut off, by a power cut for instance.
 pub fn remove_abandoned(cache: &Path) {
-    let Ok(entries) = fs::read_dir(cache) else { return };
-    for entry in entries.flatten() {
-        let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
-        // A recent one may belong to another copy of the app.
-        if entry.file_name().to_string_lossy().starts_with(PREFIX) && age > Some(Duration::from_secs(24 * 3600)) {
-            remove(&entry.path());
-        }
-    }
+    // A recent one may belong to another copy of the app.
+    work_folders(cache).filter(|(_, age)| *age > Duration::from_secs(24 * 3600)).for_each(|(path, _)| remove(&path));
 }
 
 /// Remove a file or a whole folder. Links are removed, not followed.

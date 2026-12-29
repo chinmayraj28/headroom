@@ -214,8 +214,10 @@ fn work_folders() {
     let kept = work.path().to_owned();
     files::remove_abandoned(cache.path());
     assert!(kept.exists());
+    assert!(files::in_progress(cache.path()));
     drop(work);
     assert!(!kept.exists());
+    assert!(!files::in_progress(cache.path()));
 }
 
 #[test]

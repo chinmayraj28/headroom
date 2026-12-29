@@ -4,14 +4,23 @@ use headroom::ui::{Event, Key};
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::{Key as Logical, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 
-/// Points per notch of a wheel that only reports lines (what browsers use on macOS).
-const LINE: f32 = 40.0;
+const MAC: bool = cfg!(target_os = "macos");
+
+/// Points per notch of a wheel that only reports lines, about what browsers use.
+const LINE: f32 = if MAC { 40.0 } else { 80.0 };
+
+/// Shortcuts for the shell itself. On macOS the app menu takes care of these.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shortcut {
+    Close,
+    Quit,
+}
 
 #[derive(Default)]
 pub struct Input {
     modifiers: ModifiersState,
     /// The left button is standing in for the right one, because Control was
-    /// held when it went down.
+    /// held when it went down. Only macOS has that custom.
     as_right: bool,
 }
 
@@ -42,12 +51,27 @@ impl Input {
         })
     }
 
+    /// Call this first: what it recognises is not for the UI.
+    pub fn shortcut(&self, event: &WindowEvent) -> Option<Shortcut> {
+        let WindowEvent::KeyboardInput { event, .. } = event else {
+            return None;
+        };
+        if MAC || !event.state.is_pressed() || !is_command(self.modifiers) {
+            return None;
+        }
+        match event.logical_key.to_text()? {
+            "w" | "W" => Some(Shortcut::Close),
+            "q" | "Q" => Some(Shortcut::Quit),
+            _ => None,
+        }
+    }
+
     fn button(&mut self, state: ElementState, button: MouseButton) -> Option<Event> {
         let pressed = state.is_pressed();
         let right = match button {
             MouseButton::Left => {
                 if pressed {
-                    self.as_right = self.modifiers.control_key();
+                    self.as_right = MAC && self.modifiers.control_key();
                 }
                 self.as_right
             }
@@ -58,11 +82,19 @@ impl Input {
     }
 }
 
+/// Whether the key that shortcuts start with is down: Cmd, or Ctrl elsewhere.
+fn is_command(modifiers: ModifiersState) -> bool {
+    // Ctrl and Alt together are how some layouts reach their third symbols.
+    if MAC { modifiers.super_key() } else { modifiers.control_key() && !modifiers.alt_key() }
+}
+
 fn key(event: &KeyEvent, modifiers: ModifiersState) -> Option<Event> {
-    if modifiers.super_key() {
+    if is_command(modifiers) {
         return shortcut(event).map(Event::Key);
     }
-    if modifiers.control_key() {
+    let (alt, control) = (modifiers.alt_key(), modifiers.control_key());
+    let other = if MAC { control } else { modifiers.super_key() || alt && !control };
+    if other {
         return None;
     }
     let key = match &event.logical_key {
@@ -82,7 +114,7 @@ fn key(event: &KeyEvent, modifiers: ModifiersState) -> Option<Event> {
     Some(Event::Key(key))
 }
 
-/// Cmd plus something. Cmd-Q, W, M and H belong to the app menu.
+/// Cmd or Ctrl plus something.
 fn shortcut(event: &KeyEvent) -> Option<Key> {
     if let Logical::Character(c) = &event.logical_key {
         match c.as_str() {
@@ -139,11 +171,19 @@ mod tests {
     }
 
     #[test]
-    fn control_click_stays_a_right_click_until_release() {
+    fn command_is_the_key_people_expect() {
+        let command = if MAC { ModifiersState::SUPER } else { ModifiersState::CONTROL };
+        assert!(is_command(command));
+        assert!(!is_command(ModifiersState::empty()));
+        assert!(MAC || !is_command(ModifiersState::CONTROL | ModifiersState::ALT));
+    }
+
+    #[test]
+    fn control_click_on_a_mac_stays_a_right_click_until_release() {
         let mut input = Input { modifiers: ModifiersState::CONTROL, ..Default::default() };
-        assert!(matches!(click(&mut input, ElementState::Pressed), Some(Event::Pressed { right: true })));
+        assert!(matches!(click(&mut input, ElementState::Pressed), Some(Event::Pressed { right: MAC })));
         input.modifiers = ModifiersState::empty();
-        assert!(matches!(click(&mut input, ElementState::Released), Some(Event::Released { right: true })));
+        assert!(matches!(click(&mut input, ElementState::Released), Some(Event::Released { right: MAC })));
         assert!(matches!(click(&mut input, ElementState::Pressed), Some(Event::Pressed { right: false })));
     }
 }

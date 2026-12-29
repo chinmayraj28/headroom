@@ -1,5 +1,6 @@
 //! The background thread that takes readings, and how often it takes them.
 
+use super::os;
 use headroom::model::Snapshot;
 use headroom::platform::{Detail, Source};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -96,7 +97,7 @@ impl Plan {
 }
 
 fn run(mut source: Box<dyn Source>, inbox: &Receiver<Control>, report: impl Fn(Reading) -> bool) {
-    lower_priority();
+    os::lower_priority();
     let mut plan = Plan { view: View::Visible, interval: Duration::from_secs(1), paused: false };
     let mut last: Option<(Instant, Detail)> = None;
     let mut due = Instant::now();
@@ -135,7 +136,7 @@ fn run(mut source: Box<dyn Source>, inbox: &Receiver<Control>, report: impl Fn(R
                 if owed {
                     wait = wait.min(SECOND);
                 }
-                let snapshot = with_pool(|| source.sample(detail));
+                let snapshot = os::pool(|| source.sample(detail));
                 if !report(Reading { snapshot, detail }) {
                     return;
                 }
@@ -145,27 +146,6 @@ fn run(mut source: Box<dyn Source>, inbox: &Receiver<Control>, report: impl Fn(R
             }
         }
     }
-}
-
-/// Readings are never urgent; let the efficiency cores have them.
-#[cfg(target_os = "macos")]
-fn lower_priority() {
-    // SAFETY: only affects the calling thread.
-    unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0) };
-}
-
-/// Threads outside AppKit's run loop have to drain autoreleased objects themselves.
-#[cfg(target_os = "macos")]
-fn with_pool<T>(f: impl FnOnce() -> T) -> T {
-    objc2::rc::autoreleasepool(|_| f())
-}
-
-#[cfg(not(target_os = "macos"))]
-fn lower_priority() {}
-
-#[cfg(not(target_os = "macos"))]
-fn with_pool<T>(f: impl FnOnce() -> T) -> T {
-    f()
 }
 
 #[cfg(test)]

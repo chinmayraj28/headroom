@@ -1,25 +1,32 @@
-//! Everything between the UI and macOS: the event loop, the window, the menu
-//! bar item, and carrying out what the UI asks for.
+//! Everything between the UI and the system: the event loop, the windows, the
+//! item in the menu bar or tray, and carrying out what the UI asks for.
 //!
 //! Only the window needs real memory, so closing it drops the window and its
-//! pixels and leaves the menu bar item running.
+//! pixels and leaves the item running.
+//!
+//! What each system does its own way is in `os`, a module per system with the
+//! same names in each: `Tray` for the item, `Anchor` for where the mini view hangs
+//! from it, and a handful of functions. The rest is shared.
 
-// Elsewhere only the tests use these two, and not all of them.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
-
-mod pixels;
-mod sampler;
-
-#[cfg(target_os = "macos")]
 mod app;
-#[cfg(target_os = "macos")]
-mod appkit;
-#[cfg(target_os = "macos")]
+mod gauge;
 mod input;
-#[cfg(target_os = "macos")]
-mod menu;
-#[cfg(target_os = "macos")]
+mod pixels;
+#[cfg(not(target_os = "macos"))]
+mod placement;
+mod sampler;
+mod updates;
 mod window;
 
+#[cfg(target_os = "linux")]
+#[path = "linux/mod.rs"]
+mod os;
 #[cfg(target_os = "macos")]
+#[path = "mac/mod.rs"]
+mod os;
+#[cfg(windows)]
+#[path = "windows/mod.rs"]
+mod os;
+
 pub use app::run;
+pub use os::use_console;

@@ -1,11 +1,13 @@
 //! The menu bar item and the app menu.
 
+use super::super::app::Message;
+use super::super::gauge::{gauge, lit_cells};
 use super::appkit::{self, Anchor};
 use headroom::model::Memory;
-use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Transform};
 use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
 use tray_icon::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use winit::event_loop::EventLoopProxy;
 
 pub const OPEN: &str = "open";
 pub const SETTINGS: &str = "settings";
@@ -46,15 +48,15 @@ pub fn install_app_menu() -> Result<()> {
 }
 
 /// The menu bar item: how full memory is, as a tiny gauge and a number.
-pub struct MenuBar {
+pub struct Tray {
     tray: TrayIcon,
     with_percent: bool,
     percent: Option<u32>,
     lit: usize,
 }
 
-impl MenuBar {
-    pub fn new(with_percent: bool) -> Result<MenuBar> {
+impl Tray {
+    pub fn new(_proxy: &EventLoopProxy<Message>, with_percent: bool) -> Result<Tray> {
         let menu = Menu::with_items(&[
             &MenuItem::with_id(OPEN, "Open Headroom", true, None),
             &MenuItem::with_id(SETTINGS, "Settings…", true, None),
@@ -64,14 +66,19 @@ impl MenuBar {
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
-            .with_icon_templated(gauge(0)?)
+            .with_icon_templated(picture(0)?)
             .with_tooltip("Headroom")
             .with_autosave_name("headroom")
             .build()?;
         if let Some(item) = tray.ns_status_item() {
             appkit::use_steady_digits(&item);
         }
-        Ok(MenuBar { tray, with_percent, percent: None, lit: 0 })
+        Ok(Tray { tray, with_percent, percent: None, lit: 0 })
+    }
+
+    /// macOS always has a menu bar.
+    pub fn is_shown(&self) -> bool {
+        true
     }
 
     pub fn set_with_percent(&mut self, with_percent: bool) {
@@ -108,7 +115,7 @@ impl MenuBar {
         }
         let lit = lit_cells(used);
         if lit != self.lit
-            && let Ok(icon) = gauge(lit)
+            && let Ok(icon) = picture(lit)
             && self.tray.set_icon_templated(Some(icon)).is_ok()
         {
             self.lit = lit;
@@ -116,61 +123,12 @@ impl MenuBar {
     }
 }
 
-const COLUMNS: usize = 2;
-const ROWS: usize = 4;
-
-fn lit_cells(used: f32) -> usize {
-    (used * (COLUMNS * ROWS) as f32).round() as usize
-}
-
-/// The app icon in miniature: a stack of cells, lit from the bottom. macOS
-/// recolours template images, so only the alpha channel matters.
-fn gauge(lit: usize) -> Result<Icon> {
+/// The gauge as macOS wants it: a template image that it recolours itself, so only
+/// the alpha channel matters.
+fn picture(lit: usize) -> Result<Icon> {
     // Pixels at 2x. The picture is 16 points tall, as Apple suggests.
     const WIDTH: u32 = 22;
     const HEIGHT: u32 = 32;
-    const CELL: (f32, f32) = (10.0, 6.0);
-    const GAP: f32 = 2.0;
-
-    let mut picture = Pixmap::new(WIDTH, HEIGHT).ok_or("no memory for the menu bar icon")?;
-    let mut paint = Paint::default();
-    for i in 0..COLUMNS * ROWS {
-        let (column, row) = (i % COLUMNS, ROWS - 1 - i / COLUMNS);
-        let x = column as f32 * (CELL.0 + GAP);
-        let y = 1.0 + row as f32 * (CELL.1 + GAP);
-        let alpha = if i < lit { 255 } else { 77 };
-        paint.set_color(Color::from_rgba8(0, 0, 0, alpha));
-        if let Some(cell) = rounded(x, y, CELL.0, CELL.1, 1.5) {
-            let rule = FillRule::Winding;
-            picture.fill_path(&cell, &paint, rule, Transform::identity(), None);
-        }
-    }
-    Ok(Icon::from_rgba_with_scale(picture.take(), WIDTH, HEIGHT, 2.0)?)
-}
-
-fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
-    let (right, bottom) = (x + w, y + h);
-    let mut p = PathBuilder::new();
-    p.move_to(x + r, y);
-    p.line_to(right - r, y);
-    p.quad_to(right, y, right, y + r);
-    p.line_to(right, bottom - r);
-    p.quad_to(right, bottom, right - r, bottom);
-    p.line_to(x + r, bottom);
-    p.quad_to(x, bottom, x, bottom - r);
-    p.line_to(x, y + r);
-    p.quad_to(x, y, x + r, y);
-    p.close();
-    p.finish()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn gauge_fills_with_use() {
-        assert_eq!([0.0, 0.5, 0.78, 1.0].map(lit_cells), [0, 4, 6, 8]);
-        assert!(gauge(5).is_ok());
-    }
+    let gauge = gauge(lit, WIDTH, HEIGHT, [0; 3]).ok_or("no memory for the menu bar icon")?;
+    Ok(Icon::from_rgba_with_scale(gauge.take(), WIDTH, HEIGHT, 2.0)?)
 }
