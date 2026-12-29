@@ -640,7 +640,10 @@ pub(super) fn menu(s: &State, c: &mut Canvas, t: &Theme) {
     c.hit(rect(0.0, 0.0, w, h), Action::Do(Do::CloseMenu));
 
     const W: f32 = 248.0;
-    let note = match glossary::describe(&m.row.name) {
+    // An app may go by a friendlier name than the program the glossary knows.
+    let programs = || s.snap.processes.iter().filter(|p| m.row.pids.contains(&p.pid));
+    let known = glossary::describe(&m.row.name).or_else(|| programs().find_map(|p| glossary::describe(&p.name)));
+    let note = match known {
         Some(d) => d.to_string(),
         None if !m.row.can_quit => {
             format!("Part of {} or owned by another user, so it can't be quit from here.", words::SYSTEM)
