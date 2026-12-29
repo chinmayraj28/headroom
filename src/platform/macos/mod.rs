@@ -15,7 +15,7 @@ use crate::model::Snapshot;
 use objc2::rc::autoreleasepool;
 use std::time::Instant;
 
-pub struct MacSource {
+pub struct NativeSource {
     kernel: kernel::Kernel,
     processes: processes::ProcessMeter,
     network: network::NetworkMeter,
@@ -24,9 +24,9 @@ pub struct MacSource {
     last_full: Option<Instant>,
 }
 
-impl MacSource {
-    pub fn new() -> MacSource {
-        MacSource {
+impl NativeSource {
+    pub fn new() -> NativeSource {
+        NativeSource {
             kernel: kernel::Kernel::new(),
             processes: processes::ProcessMeter::new(),
             network: network::NetworkMeter::default(),
@@ -37,13 +37,13 @@ impl MacSource {
     }
 }
 
-impl Default for MacSource {
-    fn default() -> MacSource {
-        MacSource::new()
+impl Default for NativeSource {
+    fn default() -> NativeSource {
+        NativeSource::new()
     }
 }
 
-impl Source for MacSource {
+impl Source for NativeSource {
     fn sample(&mut self, detail: Detail) -> Snapshot {
         let memory = self.kernel.memory();
         if detail == Detail::Glance {

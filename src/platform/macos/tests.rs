@@ -25,7 +25,7 @@ fn own_cpu_time() -> Duration {
 
 #[test]
 fn memory_adds_up() {
-    let memory = MacSource::new().sample(Detail::Glance).memory;
+    let memory = NativeSource::new().sample(Detail::Glance).memory;
     assert!(memory.total > GB, "{memory:?}");
     assert!(memory.app + memory.wired + memory.compressed <= memory.total, "{memory:?}");
     assert!(memory.used() > 100 * MB, "{memory:?}");
@@ -33,7 +33,7 @@ fn memory_adds_up() {
 
 #[test]
 fn own_process_is_listed() {
-    let snapshot = MacSource::new().sample(Detail::Full);
+    let snapshot = NativeSource::new().sample(Detail::Full);
     let own = own_process(&snapshot);
     assert!((MB..2 * GB).contains(&own.mem), "{own:?}");
     assert_eq!(own.cpu, 0.0, "the first sample has nothing to compare with");
@@ -43,7 +43,7 @@ fn own_process_is_listed() {
 
 #[test]
 fn processes_of_other_users_have_figures() {
-    let snapshot = MacSource::new().sample(Detail::Full);
+    let snapshot = NativeSource::new().sample(Detail::Full);
     let launchd = snapshot.processes.iter().find(|p| p.pid == 1).expect("launchd is listed");
     assert_eq!(&*launchd.name, "launchd");
     assert!(launchd.mem > MB, "{launchd:?}");
@@ -53,7 +53,7 @@ fn processes_of_other_users_have_figures() {
 /// Processor times come in units that only equal nanoseconds on Intel.
 #[test]
 fn a_busy_thread_shows_up() {
-    let mut source = MacSource::new();
+    let mut source = NativeSource::new();
     source.sample(Detail::Full);
     let (time, start) = (own_cpu_time(), Instant::now());
     while start.elapsed() < Duration::from_millis(300) {
@@ -71,7 +71,7 @@ fn a_busy_thread_shows_up() {
 
 #[test]
 fn every_core_is_listed() {
-    let cpu = MacSource::new().sample(Detail::Full).cpu;
+    let cpu = NativeSource::new().sample(Detail::Full).cpu;
     let expected = std::thread::available_parallelism().unwrap().get();
     assert_eq!(cpu.cores.len(), expected);
     assert!(cpu.threads as usize > expected);
@@ -79,7 +79,7 @@ fn every_core_is_listed() {
 
 #[test]
 fn disk_has_a_size() {
-    let disk = MacSource::new().sample(Detail::Full).disk;
+    let disk = NativeSource::new().sample(Detail::Full).disk;
     assert!(disk.total > disk.free, "{disk:?}");
     assert!(disk.free > 0, "{disk:?}");
 }

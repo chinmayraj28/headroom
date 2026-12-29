@@ -24,10 +24,11 @@ pub(crate) mod text;
 pub(crate) mod theme;
 mod widgets;
 
-use crate::model::{AppGroup, Snapshot, group_apps};
+use crate::model::{AppGroup, Health, Snapshot, group_apps};
 use crate::platform::{Icon, Stop};
 use crate::settings::{INTERVALS, Look, Mode, Settings};
 use crate::storage::{Folder, ScanUpdate};
+use crate::update::Status;
 use history::{History, KEEP};
 use paint::{Canvas, Hit, Rect};
 use std::collections::HashMap;
@@ -111,6 +112,10 @@ pub enum Command {
     },
     /// From the mini view: close it.
     Dismiss,
+    /// Ask for the latest version now, and report through [`Ui::update_status`].
+    CheckForUpdate,
+    /// The person agreed: install the version last reported as available, then restart.
+    InstallUpdate,
     /// Move the window with the pointer (the user grabbed the title area).
     DragWindow,
 }
@@ -303,6 +308,7 @@ pub(crate) struct State {
     pub menu: Option<Menu>,
     pub selected: Option<RowKey>,
     pub scan: Scan,
+    pub update: Option<Status>,
     pub toast: Option<(String, Instant)>,
     /// Explanation to show beside whatever the pointer is on.
     pub tip: Option<(Rect, String)>,
@@ -357,6 +363,7 @@ impl Ui {
             menu: None,
             selected: None,
             scan: Scan::default(),
+            update: None,
             toast: None,
             tip: None,
             now: Instant::now(),
@@ -445,6 +452,26 @@ impl Ui {
             }
         }
         self.dirty = true;
+    }
+
+    /// News about a newer version.
+    pub fn update_status(&mut self, status: Status) {
+        self.dirty |= self.s.update != Some(status.clone());
+        self.s.update = Some(status);
+    }
+
+    /// Background and text colour of the top edge of the picture, as RGB, so that
+    /// a title bar drawn by the system can match it.
+    pub fn title_colors(&self) -> ([u8; 3], [u8; 3]) {
+        let t = Theme::new(self.s.settings.look, self.s.appearance());
+        let field = self.s.settings.look == Look::Signal && !self.s.advanced && !self.s.in_settings;
+        let (ground, ink) = if field && self.s.snap.memory.total > 0 {
+            let f = theme::Field::of(Health::of(&self.s.snap.memory));
+            (f.ground, f.ink)
+        } else {
+            (t.ground, t.ink)
+        };
+        ([ground.0, ground.1, ground.2], [ink.0, ink.1, ink.2])
     }
 
     /// Show a short message, e.g. why a process could not be stopped.

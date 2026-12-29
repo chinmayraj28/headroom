@@ -1,17 +1,27 @@
 //! Where readings come from, and what can be done to a process.
+//!
+//! Each system has a module with the same five things in it: a `NativeSource`,
+//! and the functions `stop`, `icon`, `reveal` and `copy`, as described below.
 
 use crate::model::Snapshot;
 use std::path::Path;
 
-#[cfg(target_os = "macos")]
-pub mod macos;
-
 pub mod demo;
+
+#[cfg(target_os = "linux")]
+#[path = "linux/mod.rs"]
+mod native;
+#[cfg(target_os = "macos")]
+#[path = "macos/mod.rs"]
+mod native;
+#[cfg(windows)]
+#[path = "windows/mod.rs"]
+mod native;
 
 /// How much work a reading should do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Detail {
-    /// Memory only: enough for the menu bar while the window is closed.
+    /// Memory only: enough for the menu bar or tray while the window is closed.
     /// Everything else in the snapshot may be left at its default.
     Glance,
     /// Everything, including the process list.
@@ -39,49 +49,29 @@ pub enum Stop {
     Force,
 }
 
-/// The live source for this machine (demo data anywhere but macOS).
+/// The live source for this machine.
 pub fn source() -> Box<dyn Source> {
-    #[cfg(target_os = "macos")]
-    return Box::new(macos::MacSource::new());
-    #[cfg(not(target_os = "macos"))]
-    return Box::new(demo::DemoSource::new());
+    Box::new(native::NativeSource::new())
 }
 
 /// Stop every listed process. Returns a short human-readable reason on failure.
 /// Main thread only.
 pub fn stop(pids: &[i32], how: Stop) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    return macos::stop(pids, how);
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (pids, how);
-        Ok(())
-    }
+    native::stop(pids, how)
 }
 
-/// The Finder icon for a bundle path, `size` pixels square. Main thread only.
+/// The app's icon, `size` pixels square, for a [`Process::bundle`](crate::model::Process::bundle).
+/// Main thread only.
 pub fn icon(bundle: &str, size: u32) -> Option<Icon> {
-    #[cfg(target_os = "macos")]
-    return macos::icon(bundle, size);
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (bundle, size);
-        None
-    }
+    native::icon(bundle, size)
 }
 
-/// Show a file or folder in Finder.
+/// Show a file or folder in the system's file manager.
 pub fn reveal(path: &Path) {
-    #[cfg(target_os = "macos")]
-    macos::reveal(path);
-    #[cfg(not(target_os = "macos"))]
-    let _ = path;
+    native::reveal(path);
 }
 
 /// Put text on the clipboard.
 pub fn copy(text: &str) {
-    #[cfg(target_os = "macos")]
-    macos::copy(text);
-    #[cfg(not(target_os = "macos"))]
-    let _ = text;
+    native::copy(text);
 }

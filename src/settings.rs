@@ -30,6 +30,8 @@ pub struct Settings {
     pub interval_ms: u32,
     /// Show "78%" beside the menu bar icon.
     pub menu_bar_percent: bool,
+    /// Look for new versions once a day.
+    pub check_updates: bool,
     /// Open on the Advanced view.
     pub advanced: bool,
 }
@@ -41,8 +43,21 @@ impl Default for Settings {
             mode: Mode::default(),
             interval_ms: 1000,
             menu_bar_percent: true,
+            check_updates: true,
             advanced: false,
         }
+    }
+}
+
+/// Where this system expects an app to keep its settings.
+fn folder() -> Option<PathBuf> {
+    let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if cfg!(windows) {
+        Some(var("APPDATA")?.join("Headroom"))
+    } else if cfg!(target_os = "macos") {
+        Some(var("HOME")?.join("Library/Application Support/Headroom"))
+    } else {
+        Some(var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config")))?.join("headroom"))
     }
 }
 
@@ -50,8 +65,7 @@ pub const INTERVALS: [u32; 4] = [500, 1000, 2000, 5000];
 
 impl Settings {
     fn file() -> Option<PathBuf> {
-        let home = std::env::var_os("HOME")?;
-        Some(PathBuf::from(home).join("Library/Application Support/Headroom/settings.txt"))
+        Some(folder()?.join("settings.txt"))
     }
 
     /// Saved settings, or the defaults for anything missing or unreadable.
@@ -84,6 +98,7 @@ impl Settings {
                     }
                 }
                 ("menu_bar_percent", v) => s.menu_bar_percent = v != "false",
+                ("check_updates", v) => s.check_updates = v != "false",
                 ("advanced", v) => s.advanced = v == "true",
                 _ => {}
             }
@@ -103,8 +118,8 @@ impl Settings {
             Mode::Dark => "dark",
         };
         format!(
-            "look={look}\nmode={mode}\ninterval_ms={}\nmenu_bar_percent={}\nadvanced={}\n",
-            self.interval_ms, self.menu_bar_percent, self.advanced
+            "look={look}\nmode={mode}\ninterval_ms={}\nmenu_bar_percent={}\ncheck_updates={}\nadvanced={}\n",
+            self.interval_ms, self.menu_bar_percent, self.check_updates, self.advanced
         )
     }
 }
@@ -115,8 +130,14 @@ mod tests {
 
     #[test]
     fn survives_a_round_trip() {
-        let s =
-            Settings { look: Look::Map, mode: Mode::Light, interval_ms: 5000, menu_bar_percent: false, advanced: true };
+        let s = Settings {
+            look: Look::Map,
+            mode: Mode::Light,
+            interval_ms: 5000,
+            menu_bar_percent: false,
+            check_updates: false,
+            advanced: true,
+        };
         assert_eq!(Settings::parse(&s.to_text()), s);
     }
 

@@ -444,6 +444,7 @@ impl App {
                     // By message, because it closes the window this may have come from.
                     let _ = self.proxy.send_event(Message::Open(then));
                 }
+                Command::CheckForUpdate | Command::InstallUpdate => {}
                 Command::Dismiss => self.dismiss_mini(),
                 // The mini view keeps its size and its place.
                 Command::Resize { .. } | Command::DragWindow if which == Which::Mini => {}

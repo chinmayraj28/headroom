@@ -1,6 +1,6 @@
 [package]
 name = "headroom"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 description = "See how much room your Mac has left. A tiny RAM, CPU and storage monitor for macOS with a menu bar mini view, live graphs and one-click quit. Written in Rust."
 license = "MIT"
@@ -76,6 +76,11 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "NSThread",
     "NSURL",
 ] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
 
 [dev-dependencies]
 png = "0.18"
