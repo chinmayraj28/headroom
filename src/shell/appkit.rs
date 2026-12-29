@@ -3,11 +3,11 @@
 use objc2::ffi::class_addMethod;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, Imp, Sel};
-use objc2::{MainThreadMarker, class, msg_send, sel};
+use objc2::{AllocAnyThread, MainThreadMarker, class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy, NSColorSpace, NSEvent, NSFont,
-    NSFontWeightRegular, NSPopUpMenuWindowLevel, NSRunningApplication, NSScreen, NSStatusItem, NSView,
-    NSViewLayerContentsRedrawPolicy, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
+    NSFontWeightRegular, NSPopUpMenuWindowLevel, NSRunningApplication, NSScreen, NSStatusItem, NSTrackingArea,
+    NSTrackingAreaOptions, NSView, NSViewLayerContentsRedrawPolicy, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use std::sync::OnceLock;
@@ -228,6 +228,24 @@ pub fn hang(window: &Window, anchor: Anchor) {
             let () = msg_send![&layer, setCornerRadius: RADIUS];
             let () = msg_send![&layer, setMasksToBounds: true];
         }
+    }
+    // macOS does not send pointer movement to a borderless pop-up by itself, and
+    // without it nothing would react to hovering.
+    let options = NSTrackingAreaOptions::MouseMoved
+        | NSTrackingAreaOptions::MouseEnteredAndExited
+        | NSTrackingAreaOptions::ActiveAlways
+        | NSTrackingAreaOptions::InVisibleRect;
+    // SAFETY: the owner is the view itself, which outlives its tracking areas and
+    // implements the mouse methods; there is no user info.
+    unsafe {
+        let area = NSTrackingArea::initWithRect_options_owner_userInfo(
+            NSTrackingArea::alloc(),
+            view.bounds(),
+            options,
+            Some(&view),
+            None,
+        );
+        view.addTrackingArea(&area);
     }
     ns_window.setLevel(NSPopUpMenuWindowLevel);
     ns_window.setCollectionBehavior(

@@ -137,9 +137,10 @@ pub(super) fn advanced(s: &mut State, h: &History, c: &mut Canvas, t: &Theme) {
     }
     // The last slot goes to graphics, or to battery on the odd Mac without a readable GPU.
     small.extend(if s.snap.gpu.is_some() { Some(Page::Graphics) } else { s.snap.battery.map(|_| Page::Battery) });
-    let cols = if wide { 3 } else { 2 };
+    let cols = if wide { small.len().min(3) } else { 2 };
+    let each = (full - gap * (cols - 1) as f32) / cols as f32;
     for (i, &p) in small.iter().enumerate() {
-        let q = rect(x0 + (i % cols) as f32 * (third + gap), y + (i / cols) as f32 * (low + gap), third, low);
+        let q = rect(x0 + (i % cols) as f32 * (each + gap), y + (i / cols) as f32 * (low + gap), each, low);
         small_card(s, h, c, t, q, p);
     }
     y += small.len().div_ceil(cols) as f32 * (low + gap);
