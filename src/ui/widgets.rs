@@ -60,8 +60,8 @@ pub(super) fn segmented(c: &mut Canvas, right: f32, mid: f32, items: Vec<(String
 pub(super) fn title_controls(s: &State, c: &mut Canvas, k: Switch) {
     let (w, _) = c.size();
     let items = vec![("Simple".into(), Do::Advanced(false)), ("Advanced".into(), Do::Advanced(true))];
-    let left = segmented(c, w - 10.0, TITLE_BAR / 2.0, items, s.advanced as usize, k);
-    let r = rect(left - 32.0, TITLE_BAR / 2.0 - 13.0, 26.0, 26.0);
+    let left = segmented(c, w - 10.0, TITLE_MID, items, s.advanced as usize, k);
+    let r = rect(left - 32.0, TITLE_MID - 13.0, 26.0, 26.0);
     if c.hit(r, Action::Do(Do::Settings(true))) {
         c.round(r, 8.0, k.0);
     }

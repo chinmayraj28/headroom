@@ -18,7 +18,7 @@ pub(super) fn draw(s: &mut State, c: &mut Canvas, t: &Theme) {
     let (w, h) = c.size();
     let width = (w - 40.0).min(460.0);
     let (l, r) = ((w - width) / 2.0, (w + width) / 2.0);
-    button(c, "Done", w - 12.0, TITLE_BAR / 2.0, t.button, t.button_ink, Some(Do::Settings(false)));
+    button(c, "Done", w - 12.0, TITLE_MID, t.button, t.button_ink, Some(Do::Settings(false)));
     c.text("Settings", l - 1.0, 70.0, Align::Left, style(30.0, Semi, t.ink));
 
     c.text("Look", l, 116.0, Align::Left, style(13.0, Semi, t.ink));

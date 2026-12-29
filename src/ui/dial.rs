@@ -106,9 +106,9 @@ fn card(c: &mut Canvas, t: &Theme, q: Rect, page: Page, value: &str) -> Rect {
 pub(super) fn advanced(s: &mut State, h: &History, c: &mut Canvas, t: &Theme) {
     let (w, height) = c.size();
     let health = Health::of(&s.snap.memory);
-    let x = 82.0 + c.text(health.word(), 82.0, TITLE_BAR / 2.0, Align::Left, style(13.0, Semi, t.health(health)));
+    let x = 82.0 + c.text(health.word(), 82.0, TITLE_MID, Align::Left, style(13.0, Semi, t.health(health)));
     if w > 480.0 {
-        pace(s, c, x + 18.0, None, TITLE_BAR / 2.0, t.ink2);
+        pace(s, c, x + 18.0, None, TITLE_MID, t.ink2);
     }
     title_controls(s, c, t.switch());
     if s.page_open {

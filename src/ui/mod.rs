@@ -123,6 +123,8 @@ pub enum Appearance {
 
 /// Room left at the top left for the traffic lights, in points.
 pub const TITLE_BAR: f32 = 38.0;
+/// Height at which the traffic lights sit, so our own controls can line up.
+const TITLE_MID: f32 = 16.0;
 /// Smallest content size, in points.
 pub const MIN_SIZE: (f32, f32) = (360.0, 520.0);
 /// First-launch content size of the simple view, in points.

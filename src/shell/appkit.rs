@@ -5,7 +5,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, Imp, Sel};
 use objc2::{MainThreadMarker, class, msg_send, sel};
 use objc2_app_kit::{
-    NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy, NSColorSpace, NSFont,
+    NSApplication, NSApplicationActivationOptions, NSApplicationActivationPolicy, NSColorSpace, NSEvent, NSFont,
     NSFontWeightRegular, NSPopUpMenuWindowLevel, NSRunningApplication, NSScreen, NSStatusItem, NSView,
     NSViewLayerContentsRedrawPolicy, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
 };
@@ -201,6 +201,14 @@ pub fn highlight(item: &NSStatusItem, on: bool) {
     }
 }
 
+/// Whether a point is along the top edge of a screen, where the menu bar is.
+fn in_menu_bar(at: Anchor, screen: NSRect) -> bool {
+    /// More than the tallest bar, on Macs with a notch.
+    const REACH: f64 = 50.0;
+    let top = screen.origin.y + screen.size.height;
+    (screen.origin.x..=screen.origin.x + screen.size.width).contains(&at.x) && (top - REACH..=top + 1.0).contains(&at.y)
+}
+
 /// Dress a borderless, transparent window as a menu bar popover and hang it
 /// from `anchor`.
 pub fn hang(window: &Window, anchor: Anchor) {
@@ -231,14 +239,27 @@ pub fn hang(window: &Window, anchor: Anchor) {
     ns_window.setExcludedFromWindowsMenu(true);
 
     let size = ns_window.frame().size;
-    let mut origin = NSPoint::new(anchor.x - size.width / 2.0, anchor.y - GAP - size.height);
-    let holds = |r: NSRect| {
-        (r.origin.x..=r.origin.x + r.size.width).contains(&anchor.x)
-            && (r.origin.y..=r.origin.y + r.size.height).contains(&anchor.y)
-    };
     let screens = NSScreen::screens(main_thread());
-    if let Some(screen) = screens.iter().find(|s| holds(s.frame())) {
+    // Recent macOS draws the items itself and may report a place off screen.
+    // The pointer is the next best guide: it has just clicked the item.
+    let mouse = NSEvent::mouseLocation();
+    let guesses = [anchor, Anchor { x: mouse.x, y: mouse.y }];
+    let found = guesses.into_iter().find_map(|a| screens.iter().find(|s| in_menu_bar(a, s.frame())).map(|s| (a, s)));
+    let (anchor, screen) = match found {
+        Some((a, s)) => (a, Some(s)),
+        // Neither will do: the top right corner is where the items live.
+        None => {
+            let main = screens.iter().next();
+            let corner = main.as_ref().map(|s| s.visibleFrame());
+            let at = |r: NSRect| Anchor { x: r.origin.x + r.size.width, y: r.origin.y + r.size.height };
+            (corner.map_or(anchor, at), main)
+        }
+    };
+    let mut origin = NSPoint::new(anchor.x - size.width / 2.0, anchor.y - GAP - size.height);
+    if let Some(screen) = screen {
         let room = screen.visibleFrame();
+        // Hang from the bar's lower edge, wherever on the bar the anchor is.
+        origin.y = origin.y.min(room.origin.y + room.size.height - GAP - size.height);
         let width = room.size.width - 2.0 * MARGIN;
         origin.x = keep_inside(origin.x, size.width, room.origin.x + MARGIN, width);
         origin.y = keep_inside(origin.y, size.height, room.origin.y, room.size.height);
@@ -288,4 +309,20 @@ pub fn trim_memory() {
     }
     // SAFETY: a null zone means every zone, and 0 means as much as possible.
     unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_top_edge_counts_as_menu_bar() {
+        let screen = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1024.0, 768.0));
+        let at = |x, y| in_menu_bar(Anchor { x, y }, screen);
+        assert!(at(767.0, 738.0));
+        assert!(at(767.0, 768.0));
+        assert!(!at(31.0, -23.0));
+        assert!(!at(500.0, 400.0));
+        assert!(!at(2000.0, 740.0));
+    }
 }
