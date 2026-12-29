@@ -94,7 +94,14 @@ pub fn dress_mini(attributes: WindowAttributes, _event_loop: &ActiveEventLoop, _
         .with_corner_preference(CornerPreference::Round)
 }
 
-pub fn prepare(_window: &Window) {}
+pub fn prepare(window: &Window) {
+    // Windows places new windows without minding the taskbar. The mini view has a
+    // place of its own.
+    if window.is_decorated() {
+        let size = window.inner_size().to_logical::<f64>(window.scale_factor());
+        resize(window, size.width, size.height);
+    }
+}
 
 /// Windows 11 lets the title bar have any colour. Windows 10 ignores this, and
 /// its title bar is just light or dark.

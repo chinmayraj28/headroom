@@ -69,7 +69,7 @@ pub(super) fn title_controls(s: &State, c: &mut Canvas, k: Switch) {
     }
     gear(c, r.x + 13.0, r.y + 13.0, k.3);
     // Settings is where the person says yes to it.
-    if s.newer().is_some() && r.x > words::TITLE_INSET + 130.0 {
+    if s.newer().is_some() && r.x > words::TITLE_INSET + 76.0 {
         button(c, "Update", r.x - 6.0, TITLE_MID, k.1, k.2, Some(Do::Settings(true)));
     } else if s.newer().is_some() {
         c.circle(r.right() - 5.0, r.y + 6.0, 4.0, k.2);
