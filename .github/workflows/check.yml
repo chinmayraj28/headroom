@@ -2,8 +2,9 @@ name: UI check
 on: { push: { branches: [ui-check] } }
 permissions: { contents: write }
 jobs:
-  windows:
-    runs-on: windows-latest
+  test:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults: { run: { shell: bash } }
     steps:
@@ -13,12 +14,9 @@ jobs:
       - run: |
           mkdir -p out
           cargo test --lib -- --nocapture > out/log.txt 2>&1 || true
-          cargo test --bin headroom >> out/log.txt 2>&1 || true
-          cargo run --release -- --probe >> out/log.txt 2>&1 || true
-          powershell -c "Get-Process | Sort-Object PrivateMemorySize64 -Desc | Select -First 12 Name,Id,@{n='PrivWS';e={(Get-Counter ('\Process('+\$_.Name+')\Working Set - Private') -EA 0).CounterSamples[0].CookedValue/1MB}} | Format-Table" >> out/log.txt 2>&1 || true
-          powershell -c "Get-CimInstance Win32_OperatingSystem | Select TotalVisibleMemorySize,FreePhysicalMemory; Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory | Select AvailableMBytes,ModifiedPageListBytes,PoolNonpagedBytes,PoolPagedBytes,StandbyCacheNormalPriorityBytes" >> out/log.txt 2>&1 || true
+          cargo test --lib live -- --ignored --nocapture >> out/log.txt 2>&1 || true
       - if: always()
         run: |
-          cd out && git init -q -b ui-check-out && git add -A
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ui-check-out
+          cd out && git init -q -b "out-${{ matrix.os }}" && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Log"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "out-${{ matrix.os }}:ui-check-${{ matrix.os }}"
