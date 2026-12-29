@@ -100,6 +100,8 @@ fn run(mut source: Box<dyn Source>, inbox: &Receiver<Control>, report: impl Fn(R
     let mut plan = Plan { view: View::Visible, interval: Duration::from_secs(1), paused: false };
     let mut last: Option<(Instant, Detail)> = None;
     let mut due = Instant::now();
+    // The latest reading is a full one without rates, so another is owed soon.
+    let mut owed = false;
     loop {
         match inbox.recv_timeout(due.saturating_duration_since(Instant::now())) {
             Ok(Control::Within(time)) => {
@@ -118,14 +120,19 @@ fn run(mut source: Box<dyn Source>, inbox: &Receiver<Control>, report: impl Fn(R
                 if let Some((at, _)) = last.filter(|_| after != before) {
                     // Someone who has just come back wants current numbers now.
                     let back = after.0 == Detail::Full && (before.0 == Detail::Glance || after.1 < before.1);
-                    let wait = if back { MIN_GAP } else { after.1 };
+                    let wait = match after {
+                        _ if back => MIN_GAP,
+                        (Detail::Full, wait) if owed => wait.min(SECOND),
+                        (_, wait) => wait,
+                    };
                     due = at + wait;
                 }
             }
             Err(RecvTimeoutError::Disconnected) => return,
             Err(RecvTimeoutError::Timeout) => {
                 let (detail, mut wait) = plan.pace();
-                if detail == Detail::Full && last.is_none_or(|(_, d)| d == Detail::Glance) {
+                owed = detail == Detail::Full && last.is_none_or(|(_, d)| d == Detail::Glance);
+                if owed {
                     wait = wait.min(SECOND);
                 }
                 let snapshot = with_pool(|| source.sample(detail));
@@ -212,6 +219,14 @@ mod tests {
             assert!(rx.recv_timeout(Duration::from_secs(1)).is_ok());
         }
         sampler.hurry();
+        assert!(rx.recv_timeout(Duration::from_secs(1)).is_ok());
+    }
+
+    #[test]
+    fn a_slower_pace_still_gets_its_second_reading() {
+        let (sampler, rx) = start();
+        assert!(rx.recv_timeout(Duration::from_secs(1)).is_ok());
+        sampler.set_interval(Duration::from_secs(60));
         assert!(rx.recv_timeout(Duration::from_secs(1)).is_ok());
     }
 
