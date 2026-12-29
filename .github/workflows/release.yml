@@ -7,29 +7,22 @@ on:
 permissions:
   contents: write
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  release:
-    runs-on: macos-latest
-    timeout-minutes: 30
+  # The only job that creates or edits the release. The others just add files to
+  # it, each on its own, so one system failing does not hold back the rest.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-      - name: Update Rust
-        run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-
       - name: Check that the tag matches Cargo.toml
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           test "$GITHUB_REF_NAME" = "v$version"
-
-      - name: Test
-        run: cargo test --locked
-      - name: Bundle
-        run: scripts/bundle.sh --universal --dmg
-
-      - name: Publish
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
         # The release may already exist, if the tag was made on GitHub's release page.
@@ -41,4 +34,89 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file "$notes"
           fi
-          gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.zip --clobber
+
+  mac:
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Test
+        run: cargo test --locked
+      - name: Bundle
+        run: scripts/bundle.sh --universal --dmg
+
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.zip --clobber
+
+  windows:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - name: Test
+        run: cargo test --locked
+      - name: Package
+        run: scripts/package-windows.ps1 -Arch ${{ matrix.arch }}
+
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.zip dist/*-setup.exe --clobber
+
+  linux:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - name: Test
+        run: cargo test --locked
+      - name: Package
+        run: scripts/package-linux.sh
+
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.deb dist/*.AppImage --clobber

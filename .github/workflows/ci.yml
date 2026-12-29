@@ -70,3 +70,96 @@ jobs:
           name: crash-reports
           path: ~/Library/Logs/DiagnosticReports
           if-no-files-found: ignore
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup component add clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      # A release build, then the zip and the installer.
+      - name: Package
+        run: scripts/package-windows.ps1 -Arch x64
+
+      - name: Probe
+        shell: bash
+        run: |
+          exe=dist/windows-x64/Headroom.exe
+          "$exe" --version | cat
+          "$exe" --probe | tee probe.txt
+          test -s probe.txt
+          { echo '## Probe'; echo '```'; cat probe.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Headroom-windows-x64
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+          if-no-files-found: error
+
+  linux:
+    # The oldest runner, so the program also starts on older distributions.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-xcb1 libxcursor1 libxi6 libxrandr2 xvfb xauth \
+            desktop-file-utils appstream
+      - name: Update Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup component add clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Check the scripts and menu files
+        run: |
+          shellcheck scripts/*.sh
+          desktop-file-validate packaging/linux/headroom.desktop
+          appstreamcli validate --no-net packaging/linux/*.metainfo.xml
+      - name: Build
+        run: cargo build --release --locked --bin headroom
+
+      - name: Probe
+        run: |
+          target/release/headroom --version
+          target/release/headroom --probe | tee probe.txt
+          { echo '## Probe'; echo '```'; cat probe.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run and measure
+        run: |
+          xvfb-run -a scripts/measure-linux.sh target/release/headroom | tee cost.md
+          { echo '## Cost'; cat cost.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Package
+        run: scripts/package-linux.sh
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Headroom-linux-x86_64
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error

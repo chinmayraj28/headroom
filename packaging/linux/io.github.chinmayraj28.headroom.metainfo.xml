@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.chinmayraj28.headroom</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Headroom</name>
+  <summary>See how much room your computer has left</summary>
+  <developer id="io.github.chinmayraj28">
+    <name>Headroom</name>
+  </developer>
+  <description>
+    <p>
+      A tiny memory, processor and storage monitor. It gives your computer's health
+      as one word and one colour, shows which apps are using the most, and lets you
+      quit them with one click.
+    </p>
+    <ul>
+      <li>Whole apps instead of scattered helper processes</li>
+      <li>Live graphs when you want them</li>
+      <li>Plain-language notes on what common background processes do</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">headroom.desktop</launchable>
+  <provides>
+    <binary>headroom</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+  </categories>
+  <url type="homepage">https://github.com/chinmayraj28/headroom</url>
+  <url type="bugtracker">https://github.com/chinmayraj28/headroom/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/chinmayraj28/headroom/main/assets/readme/signal.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+</component>

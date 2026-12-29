@@ -2,7 +2,7 @@
 name = "headroom"
 version = "0.2.0"
 edition = "2024"
-description = "See how much room your Mac has left. A tiny RAM, CPU and storage monitor for macOS with a menu bar mini view, live graphs and one-click quit. Written in Rust."
+description = "See how much room your computer has left. A tiny RAM, CPU and storage monitor for macOS, Windows and Linux with a mini view, live graphs and one-click quit. Written in Rust."
 license = "MIT"
 default-run = "headroom"
 

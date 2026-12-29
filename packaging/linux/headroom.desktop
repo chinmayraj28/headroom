@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Headroom
+GenericName=System Monitor
+Comment=See how much room your computer has left
+Exec=headroom
+Icon=headroom
+Terminal=false
+Categories=System;Monitor;
+Keywords=memory;ram;cpu;disk;storage;task;process;monitor;
+StartupNotify=false
+StartupWMClass=headroom
