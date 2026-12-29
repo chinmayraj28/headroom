@@ -63,7 +63,7 @@ impl Known {
             cpu: (cpu_ns / 1e9 / seconds) as f32,
             mem: usage.mem,
             // The counter stays at zero on hardware that does not measure energy.
-            power_mw: (last.energy_nj > 0).then(|| (energy_nj / 1e6 / seconds) as f32),
+            power_mw: (last.energy_nj > 0).then_some((energy_nj / 1e6 / seconds) as f32),
         });
     }
 }
