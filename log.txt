@@ -1,0 +1,40 @@
+info: component rust-std is up to date
+    Updating crates.io index
+   Compiling headroom v0.2.0 (D:\a\headroom\headroom)
+    Finished `release` profile [optimized] target(s) in 32.91s
+
+
+Preprocessing
+D:\a\headroom\headroom\dist\Headroom-0.2.0-windows-x64.zip
+D:\a\headroom\headroom\dist\Headroom-0.2.0-windows-x64-setup.exe
+
+    Directory: D:\a\headroom\headroom\dist
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d----          12/29/2026  7:34 AM                windows-x64
+-a---          12/29/2026  7:34 AM        2807799 Headroom-0.2.0-windows-x64-setup.exe
+-a---          12/29/2026  7:34 AM         905140 Headroom-0.2.0-windows-x64.zip
+setup D:\a\headroom\headroom\dist\Headroom-0.2.0-windows-x64-setup.exe 2807799
+
+FullName : C:\Users\runneradmin\AppData\Local\Programs\Headroom\Headroom.exe
+Length   : 1720832
+
+
+
+ProductName     : Headroom
+FileDescription : Headroom
+ProductVersion  : 0.2.0
+
+== live
+window 156,41 396x679
+== hover
+memory private 10.15234375 working 27.0625 cpu 0.546875
+cpu after 20s 0.671875
+window 156,41 396x679
+== advanced
+copies 1
+alive after close: True working 25.609375 private 9.66796875
+== closed
+window 52,41 816x679
+== settings
